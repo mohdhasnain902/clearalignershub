@@ -100,3 +100,22 @@
 **Next:** Phase 2 — auth/session (httpOnly cookies, login, refresh, /me) per ARCHITECTURE §11.
 
 **Deferred:** graphify export (no LLM key on box → cache-hit-only rule; run when key available).
+
+## Phase 2 — Auth + session — 2026-10-12 — DONE
+
+**What:** Bearer-token auth per recon §4.1 / FRONTEND-PROMPT §1 / ARCHITECTURE §11 Phase 2.
+
+- `src/lib/auth.ts` — JWT HS256 access token (7d TTL, `sub`=userId string, `typ=access`), `requireAuth` middleware (verify → load user + roles + 80 permission slugs; inactive/deleted → 401). No refresh flow — original had none; SPA 401 → redirect (D9 is client-side).
+- `src/lib/envelope.ts` — `{message,data,status}` parity (recon §5.1) + asyncHandler → 500 envelope.
+- `src/lib/rateLimit.ts` — **D8**: ≥5 login failures per identifier+IP / 15min → 429; success clears.
+- `src/lib/userJson.ts` — snake_case §5.3 user mapper + per-request COUNTs (DATA-MODEL §6): user-scoped my/assign/planner/qa/post/created/sub_client; user-involved status counts (in_process=not 18/19, pending=7, filea=11, info=4, mod=8, completed=18); GLOBAL cases_count + cases_1..19_count (tile math); notifications_* = unread; device_token always null (parity key, no column).
+- `src/routes/auth.ts`:
+  - `POST /api/login` — email **or** username identifier; envelope 401 "Invalid credentials" (no enumeration, same for unknown/inactive/bad-pw); 422 validation; lastLogin stamped.
+  - `GET /api/user/get_user_from_token` — full user + roles[] + permissions[] + counts.
+  - `POST /api/password/update` — `{current_password,password,password_confirmation}` (Laravel convention); wrong current → 422; **D4 alias** `POST /api/user/password-update` (same handler).
+  - `POST /api/user/profile-pic-update` — multipart `profile_pic`, JPEG/PNG/WebP ≤2MB → STORAGE_DIR/profile-pics (D5 local disk).
+- `src/index.ts` — `createApp()` export (tests bind :0); listen-if-main; 404/error handlers in envelope shape.
+
+**Tested:** `tests/auth.test.ts` (node:test + fetch, zero new deps) — 19/19: login (email/username/unknown/wrong/missing/inactive), bootstrap (no token/garbage token/success incl. 80 slugs + counts), password (wrong current/mismatch/success+relogin/alias), profile-pic (no file/non-image/png upload persisted), D8 rate-limit (5 fails → 429 with correct pw; reset clears). `tsc --noEmit` ✓. Regression doc: docs/regression-jwt-sub-type.md (sub number vs string — caught by tests).
+
+**Next:** Phase 3 — status machine module (enum, guards, transition service, CaseStatusUser writer + comment events, Q4/Q6).
