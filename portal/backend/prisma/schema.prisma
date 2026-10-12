@@ -1,0 +1,373 @@
+// ClearAlignersHub — Prisma schema
+// Source of truth: docs/DATA-MODEL.md §5 (transcribed 1:1 from verified recon).
+// Rebuilt from Laravel parity contract; old demo schema deleted (decisions D7/D13).
+// Case statuses: 1..16, 18, 19 (17 dead — docs/DATA-MODEL.md §1).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Identity & access (RBAC: 7 roles, 80 permissions — DATA-MODEL §2/§3/§4)
+// ---------------------------------------------------------------------------
+
+model User {
+  id                 Int       @id @default(autoincrement())
+  guid               String    @unique @default(uuid())
+  username           String    @unique
+  email              String    @unique
+  passwordHash       String
+  firstName          String
+  lastName           String
+  fullName           String
+  mobileNumber       String?
+  phone              String?
+  countryName        String?
+  type               String?
+  is_active          Int       @default(1)
+  status             Int       @default(1)
+  companyId          Int?
+  teamId             Int?
+  clientId           Int?
+  subClientId        Int?
+  is_account_owner   Int       @default(0)
+  clinicName         String?
+  extraCases         Int       @default(0)
+  monthlyTargetCases Int       @default(0)
+  monthlyTotalCases  Int       @default(0)
+  is8HoursEnabled    Int       @default(0)
+  notificationType   String?
+  profilePic         String?
+  clientLoginUri     String?
+  addedBy            Int?
+  createdBy          Int?
+  lastLogin          DateTime?
+  emailVerifiedAt    DateTime?
+  deletedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  roles          UserRole[]
+  teams          UserTeam[]
+  notifications  Notification[]
+  subClients     SubClient[] // client user → sub-clients they own
+  assignedCases  PatientCase[] @relation("PlannerCases")
+  qaCases        PatientCase[] @relation("QACases")
+  postCases      PatientCase[] @relation("PostCases")
+  submittedCases PatientCase[] @relation("CreatorCases")
+  statusHistory  CaseStatusUser[]
+
+  @@index([username])
+}
+
+model Role {
+  id          Int      @id @default(autoincrement())
+  guid        String   @unique @default(uuid())
+  name        String   @unique
+  guardName   String   @default("web")
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id        Int      @id @default(autoincrement())
+  guid      String   @unique @default(uuid())
+  name      String   @unique
+  guardName String   @default("web")
+  deletedAt DateTime?
+
+  roles RolePermission[]
+}
+
+model UserRole {
+  userId Int
+  roleId Int
+  user   User @relation(fields: [userId], references: [id])
+  role   Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id])
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+}
+
+model Team {
+  id        Int       @id @default(autoincrement())
+  guid      String    @unique @default(uuid())
+  name      String
+  logo      String?
+  createdBy Int?
+  status    Int       @default(1)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  users UserTeam[]
+}
+
+model UserTeam {
+  userId Int
+  teamId Int
+  user   User @relation(fields: [userId], references: [id])
+  team   Team @relation(fields: [teamId], references: [id])
+
+  @@id([userId, teamId])
+}
+
+model SubClient {
+  id        Int       @id @default(autoincrement())
+  guid      String    @unique @default(uuid())
+  name      String
+  clientId  Int // owning client user id (scalar — no back-relation on User per DATA-Model sketch)
+  owner     User      @relation(fields: [clientId], references: [id])
+  status    Int       @default(1)
+  deletedAt DateTime?
+  createdBy Int?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  cases PatientCase[]
+}
+
+// ---------------------------------------------------------------------------
+// Cases (aggregate root — DATA-MODEL §5, recon §5.6, FP §9)
+// ---------------------------------------------------------------------------
+
+model PatientCase {
+  id   Int    @id @default(autoincrement())
+  guid String @unique @default(uuid())
+
+  createdBy Int    // submitting user (creator/admin)
+  creator   User   @relation("CreatorCases", fields: [createdBy], references: [id])
+  clientId  Int? // owning client user (scalar — User sketch has no back-relation)
+  subClientId Int?
+  subClient  SubClient? @relation(fields: [subClientId], references: [id])
+
+  caseId String? @unique // human-readable case id — GET /check_case_id/:caseId
+
+  status Int @default(1) // 1..16, 18, 19 (17 dead)
+
+  caseCategory     String?
+  caseCategoryType String?
+  casePriority     String?
+  expectedTime     String? // e.g. "8 hrs", "16 hrs", "Express setup delivery: 8 hrs"
+  startDateDateTime String? // original stores string; countdown parses it client-side
+
+  caseDoctor       String?
+  caseVersion      Int?
+  scanVersion      Int?
+  arch             String?
+  caseType         String?
+  toothLabelFormat String?
+  setupType        String?
+  attachments      String?
+  extraction       String? // Yes/No
+  ipr              String? // Yes/No
+
+  name  String
+  email String?
+  phone String?
+  age   Int?
+  gender String?
+
+  patientLocation  String?
+  treatmentPlan    String?
+  treatmentPlanImage String?
+  treatmentPlanPdf   String?
+  treatmentPlanZip   String?
+
+  chiefComplaint        String?
+  chiefComplaintImage   String?
+  chiefComplaintPdf     String?
+  chiefComplaintZip     String?
+
+  stlFilesStorageLocation String? // 3Shape, Medit, Itero, CsConnect, Opera, Dexis, Dscore, Owandy, AlliedStar, Shining
+  stlUpperFile            String? // nullable: STL may be uploaded after create (post-processing flow)
+  stlLowerFile            String?
+  stlBiteScanFile         String?
+  stlBiteScanFile2        String?
+
+  plannerId         Int?
+  planner           User?    @relation("PlannerCases", fields: [plannerId], references: [id])
+  assignTo          Int? // generic assignee (scalar)
+  qaId              Int?
+  qa                User?    @relation("QACases", fields: [qaId], references: [id])
+  postProcessingId  Int?
+  postProcessor     User?    @relation("PostCases", fields: [postProcessingId], references: [id])
+
+  stlFileByPostProcessing              String?
+  containerFileByPostProcessing        String?
+  stlFileByPostProcessingWeTransferLink String?
+
+  verifiedByClient Int @default(0)
+  createdByAdmin   Int?
+  deletedAt        DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  images            Image[]
+  xrays             Xray[]
+  pdfs              Pdf[]
+  casePlans         CasePlan[]
+  caseStatusUsers   CaseStatusUser[]
+  pendingApprovals  PendingApproval[]
+
+  @@index([status])
+  @@index([casePriority])
+  @@index([createdBy])
+  @@index([subClientId])
+}
+
+model Image {
+  id        Int      @id @default(autoincrement())
+  guid      String   @unique @default(uuid())
+  pCaseId   Int
+  pCase     PatientCase @relation(fields: [pCaseId], references: [id])
+  fileName  String
+  type      String?
+  order     Int      @default(0)
+  status    Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Xray {
+  id        Int      @id @default(autoincrement())
+  guid      String   @unique @default(uuid())
+  pCaseId   Int
+  pCase     PatientCase @relation(fields: [pCaseId], references: [id])
+  fileName  String
+  type      String?
+  order     Int      @default(0)
+  status    Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Pdf {
+  id        Int      @id @default(autoincrement())
+  guid      String   @unique @default(uuid())
+  caseId    Int
+  pCase     PatientCase @relation(fields: [caseId], references: [id])
+  fileName  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// History timeline rows — server-written only (Q4, DATA-MODEL §5).
+// Rejection rows carry comments; client comment posts go to chat (D5).
+
+model CaseStatusUser {
+  id         Int      @id @default(autoincrement())
+  guid       String   @unique @default(uuid())
+  pCaseId    Int
+  pCase      PatientCase @relation(fields: [pCaseId], references: [id])
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  caseStatus Int
+  status     Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  comments CaseStatusComment[]
+
+  @@index([pCaseId, createdAt])
+}
+
+model CaseStatusComment {
+  id              Int      @id @default(autoincrement())
+  guid            String   @unique @default(uuid())
+  caseStatusUserId Int
+  caseStatusUser  CaseStatusUser @relation(fields: [caseStatusUserId], references: [id])
+  body            String // HTML/text
+  createdAt       DateTime @default(now())
+}
+
+// Two update paths exist in original: /case_plans/update/:id AND
+// /case_plans/upload/:id (permissions case-plans-update + case-plan-upload +
+// case-plan-update) — DATA-MODEL §5.
+
+model CasePlan {
+  id        Int      @id @default(autoincrement())
+  guid      String   @unique @default(uuid())
+  pCaseId   Int
+  pCase     PatientCase @relation(fields: [pCaseId], references: [id])
+
+  upperAlignerCount Int?
+  lowerAlignerCount Int?
+  status            Int      @default(1)
+  textNotes         String?
+  simulationLinkUrl String?
+  iprChart          String?
+  containerFile     String?
+  zipFile           String?
+  createdBy         Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  simulations Simulation[]
+}
+
+model Simulation {
+  id         Int      @id @default(autoincrement())
+  guid       String   @unique @default(uuid())
+  casePlanId Int
+  casePlan   CasePlan @relation(fields: [casePlanId], references: [id])
+  url        String?
+  fileName   String?
+  status     Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// FP §8B: client approval screen posts { p_case_id, simulation_link_url,
+// status: "1"|"0", ipr_chart, comments } → this table (original column names).
+
+model PendingApproval {
+  id                Int      @id @default(autoincrement())
+  guid              String   @unique @default(uuid())
+  caseId            Int // patient case id (original `case_id`)
+  pCase             PatientCase @relation(fields: [caseId], references: [id])
+  userId            Int?
+  status            String? // "1" = Approve, "0" = Cancel (original string parity)
+  simulationLinkUrl String?
+  iprChart          String?
+  comments          String?
+  createdBy         Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Notification {
+  id                   Int      @id @default(autoincrement())
+  guid                 String   @unique @default(uuid())
+  title                String
+  body                 String
+  urlAction            String
+  userId               Int
+  user                 User     @relation(fields: [userId], references: [id])
+  isRead               Int      @default(0)
+  isReadAdmin          Int      @default(0)
+  isReadCaseSubmission Int      @default(0)
+  createdBy            Int?
+  isAdminId            Int?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([userId, isRead])
+}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#0a0f1a"/>
+  <rect x="0" y="0" width="1200" height="630" fill="url(#grid)"/>
+  <defs>
+    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#00C8FF" stroke-width="0.5" opacity="0.1"/>
+    </pattern>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00C8FF"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+  </defs>
+  <circle cx="600" cy="315" r="120" stroke="url(#glow)" stroke-width="2" fill="none" opacity="0.5"/>
+  <circle cx="600" cy="315" r="80" stroke="#00C8FF" stroke-width="1.5" fill="none" opacity="0.3"/>
+  <circle cx="600" cy="315" r="30" fill="#00C8FF" opacity="0.8"/>
+  <path d="M600 100 L600 200 M600 430 L600 530 M100 315 L200 315 M1000 315 L1100 315" stroke="#00C8FF" stroke-width="1" opacity="0.2"/>
+  <text x="600" y="420" text-anchor="middle" font-family="system-ui, sans-serif" font-size="42" font-weight="700" fill="#fff">ClearAlignersHub</text>
+  <text x="600" y="465" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" fill="#00C8FF" opacity="0.9">Digital Orthodontic Design Studio</text>
+</svg>
