@@ -119,3 +119,18 @@
 **Tested:** `tests/auth.test.ts` (node:test + fetch, zero new deps) — 19/19: login (email/username/unknown/wrong/missing/inactive), bootstrap (no token/garbage token/success incl. 80 slugs + counts), password (wrong current/mismatch/success+relogin/alias), profile-pic (no file/non-image/png upload persisted), D8 rate-limit (5 fails → 429 with correct pw; reset clears). `tsc --noEmit` ✓. Regression doc: docs/regression-jwt-sub-type.md (sub number vs string — caught by tests).
 
 **Next:** Phase 3 — status machine module (enum, guards, transition service, CaseStatusUser writer + comment events, Q4/Q6).
+
+## Phase 3 — Status machine module — 2026-10-12 — DONE
+
+**What:** `src/lib/statusMachine.ts` — enum, guards, transition service (ARCHITECTURE §11.3).
+
+- **STATUS** consts + canonical labels (DATA-MODEL §1.1). 17 dead (no writer, no transition); 1/2 never targets (2 set via assignment = Phase 4 Q5).
+- **TRANSITIONS** matrix (blueprint §7.3, Form A + Form B merged): 16 options; option labels VERBATIM sic (` Need Step Files` leading space, `Need Stl Files Modification ` trailing, ` Need Continer Files Modification`, `Approve Treatement plan`). **D1**: super_admin replaces `CAaligner@cco` on 9-from-15, 15, 19. **D3**: new 15→16 setter (super_admin only, not in original UI).
+- `canTransition` / `availableTransitions` — pure, DB-free; 9 has OR-branch (from 7 + perm ∨ from 15 + perm + super_admin).
+- **Q6 routing** (inference-as-spec): CaseStatusUser.user_id = case role pointer for TARGET status — 3→qaId, 4/5/6/8→plannerId, 7/9/10/11/12/15/18/19→clientId, 13/14→postProcessingId. **16→clientId** (not in Q6 list; inferred from sibling file-ready states 11/12 — deviation noted here). Null pointer → 422 with verbatim planner string (`Case is not assigned yet to any planner`) / mirrored strings for qa/client/post.
+- `applyStatusChange` — one transaction: update case.status + **CaseStatusUser row for EVERY change (Q4)** + CaseStatusComments: V() event text (11 verbatim, blueprint §7.4; sic `Direct Prinitin Files Ready...`) then optional user comments (blank filtered). Rejects BEFORE any write (no half-apply).
+- HTTP endpoint NOT here — `/patient_cases/update_patient_case_status` lands Phase 4 (cases resource) calling this service; notification hook `o(id)` for 15/18/19 = Phase 5.
+
+**Tested:** `tests/statusMachine.test.ts` — 16 tests: pure guards (every matrix row, D1/D3, Form B, sic labels, no targets 1/2/17, V() = exactly 11 + absent for 3/4/6/7/15) + DB lifecycle 1→3→7→9→11→13→11→18 (Q6 user_ids per step, V() comments, user comments after V(), 7 history rows) + D1/D3 rejects + unassigned-planner 422 (status unchanged) + 404/invalid-transition. `tsc --noEmit` ✓. Suite total 35/35 (19 auth + 16 status).
+
+**Next:** Phase 4 — resource APIs (cases 10 endpoints incl. update_patient_case_status wiring, dashboard counts, case detail) per ARCHITECTURE §11.4.
