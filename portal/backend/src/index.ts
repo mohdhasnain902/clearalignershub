@@ -5,6 +5,27 @@ import cors from "cors";
 import { prisma } from "./lib/prisma.js";
 import { fail } from "./lib/envelope.js";
 import { authRouter } from "./routes/auth.js";
+import { rolesRouter } from "./routes/roles.js";
+import { permissionsRouter } from "./routes/permissions.js";
+import { teamsRouter, teamExtrasRouter } from "./routes/teams.js";
+import { subClientsRouter } from "./routes/subClients.js";
+import { usersRouter } from "./routes/users.js";
+import {
+  casesRouter,
+  caseMiscRouter,
+  completedCasesRouter,
+  userCaseExtrasRouter,
+} from "./routes/cases.js";
+import { dashboardRouter } from "./routes/dashboard.js";
+import { casePlansRouter, casePlanMiscRouter } from "./routes/casePlans.js";
+import {
+  pendingApprovalsRouter,
+  pendingApprovalsMiscRouter,
+} from "./routes/pendingApprovals.js";
+import {
+  notificationsRouter,
+  notificationsMiscRouter,
+} from "./routes/notifications.js";
 
 export function createApp() {
   const app = express();
@@ -23,6 +44,33 @@ export function createApp() {
   });
 
   app.use("/api", authRouter);
+
+  // Phase 4 — resource CRUD (blueprint §4.1–4.7): generic verbs + user extras.
+  app.use("/api/roles", rolesRouter);
+  app.use("/api/permissions", permissionsRouter);
+  app.use("/api/teams", teamsRouter);
+  app.use("/api", teamExtrasRouter); // singular /team/assign-teams|remove-teams|get-teams-detail
+  app.use("/api/sub-clients", subClientsRouter);
+  app.use("/api/users", usersRouter);
+
+  // Phase 4 Step 3 — patient cases (hand-rolled; recon §4.8 exact paths).
+  // Mount order: concrete subpaths on /api BEFORE casesRouter so Express never
+  // shadows them under /patient_cases/:id.
+  app.use("/api/patient_cases", casesRouter);
+  app.use("/api/patient_case", completedCasesRouter); // singular path
+  app.use("/api", caseMiscRouter); // /cases_histories, /check_case_id, /files
+  app.use("/api", userCaseExtrasRouter); // /user/treatment-planners[+quality-check]
+
+  // Phase 4 Step 4 — dashboard, case plans, pending approvals, notifications.
+  app.use("/api", dashboardRouter); // /admin/dashboard
+  app.use("/api/case_plans", casePlansRouter);
+  app.use("/api", casePlanMiscRouter); // /case_plan_upload_detail/:id, /uploads/pdf/:name
+  // D-4B-3 dual-mount: recon underscore (authoritative) + FRONTEND hyphen alias.
+  app.use("/api/pending_approvals", pendingApprovalsRouter);
+  app.use("/api/pending-approvals", pendingApprovalsRouter);
+  app.use("/api", pendingApprovalsMiscRouter); // /uploads/images/:name
+  app.use("/api/notifications", notificationsRouter);
+  app.use("/api", notificationsMiscRouter); // /notifications_read_all
 
   // 404 — envelope shape for unknown API routes
   app.use("/api", (_req, res) => fail(res, 404, "Not found"));

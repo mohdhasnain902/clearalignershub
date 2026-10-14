@@ -1,0 +1,289 @@
+// Pending approvals — recon §5.8 rows + FRONTEND-PROMPT §8B contract.
+//   GET    /api/pending_approvals              list (paginator)      pending-approvals-list
+//   POST   /api/pending_approvals/store        create (multipart)    pending-approvals-store
+//   GET    /api/pending_approvals/:id          detail                pending-approvals-detail
+//   POST   /api/pending_approvals/update/:id   update (multipart)    pending-approvals-update
+//   DELETE /api/pending_approvals/:id          delete                pending-approvals-delete
+//   GET    /api/uploads/images/:name           serve stored chart (bearer, related-users scope, D-4B-2)
+//
+// D-4B-3 dual-mount: index.ts mounts this router at BOTH
+// /api/pending_approvals (recon §4.10, underscore — authoritative) and
+// /api/pending-approvals (FRONTEND-PROMPT, hyphen). Path strings below are
+// underscore; mounted path drives req.path in the paginator.
+import { Router } from "express";
+import multer from "multer";
+import path from "node:path";
+import { z } from "zod";
+import { prisma } from "../lib/prisma.js";
+import { ok, fail, asyncHandler } from "../lib/envelope.js";
+import { requireAuth, type AuthContext } from "../lib/auth.js";
+import { requirePermission } from "../middleware/rbac.js";
+import { paginate, parsePage } from "../lib/paginate.js";
+import { activeMatch } from "../lib/crud.js";
+import { streamFile, actorCanAccessCase, STORAGE_DIR, saveToCaseDir as saveApprovalFile } from "./cases.js";
+
+export const pendingApprovalsRouter = Router(); //   /api/pending_approvals + /api/pending-approvals
+export const pendingApprovalsMiscRouter = Router(); // /api  (/uploads/images)
+
+// ---------------------------------------------------------------------------
+// Multipart (memory) — `ipr_chart` optional file; 200 MB cap (cases parity).
+// ---------------------------------------------------------------------------
+const MAX_UPLOAD = 200 * 1024 * 1024;
+const APR_EXT = new Set([".pdf", ".jpg", ".jpeg", ".png", ".webp"]);
+
+const approvalUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_UPLOAD },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (APR_EXT.has(ext)) return cb(null, true);
+    cb(new Error("Only PDF, JPG, PNG and WebP files are allowed"));
+  },
+});
+
+function handleApprovalUpload(req: any, res: any, next: any) {
+  approvalUpload.any()(req, res, (err: unknown) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      return fail(res, 413, "File must be 200 MB or smaller");
+    }
+    return fail(res, 422, (err as Error).message || "Upload failed");
+  });
+}
+
+// §5.8 row → snake_case (status stays the original "1"/"0" STRING).
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+
+function approvalRow(a: {
+  id: number;
+  guid: string;
+  caseId: number;
+  userId: number | null;
+  status: string | null;
+  simulationLinkUrl: string | null;
+  iprChart: string | null;
+  comments: string | null;
+  createdBy: number | null;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: a.id,
+    guid: a.guid,
+    case_id: a.caseId,
+    user_id: a.userId,
+    status: a.status,
+    simulation_link_url: a.simulationLinkUrl,
+    ipr_chart: a.iprChart,
+    comments: a.comments,
+    created_by: a.createdBy,
+    created_at: iso(a.createdAt),
+    updated_at: iso(a.updatedAt),
+  };
+}
+
+// PendingApproval has NO deletedAt column (schema.prisma) — activeMatch
+// injects one and Prisma rejects it. Match by id/guid only.
+function idOrGuid(param: string) {
+  const q = String(param ?? "").trim();
+  if (!q) return null;
+  return /^\d+$/.test(q) ? { id: Number(q) } : { guid: q };
+}
+
+async function findApproval(param: string) {
+  const m = idOrGuid(param);
+  if (!m) return null;
+  return prisma.pendingApproval.findFirst({ where: m });
+}
+
+// p_case_id accepts case guid OR numeric case id.
+async function requireCase(param: string) {
+  const q = String(param ?? "").trim();
+  if (!q) return null;
+  return prisma.patientCase.findFirst({ where: activeMatch(q) });
+}
+
+// status is the original STRING ("1" Approve / "0" Cancel) — must be present
+// and one of the two, else 422 (recon §8: status ✅ required).
+const statusSchema = z
+  .string({ required_error: "The status field is required." })
+  .refine((v) => v === "1" || v === "0", { message: "The status field is invalid." });
+
+function iprChartFrom(files: Express.Multer.File[] | undefined) {
+  const f = (files ?? []).find((x) => x.fieldname === "ipr_chart");
+  return f;
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/pending_approvals — list (paginator).
+// ---------------------------------------------------------------------------
+pendingApprovalsRouter.get(
+  "/",
+  requireAuth,
+  requirePermission("pending-approvals-list"),
+  asyncHandler(async (req, res) => {
+    const { page, perPage, skip, take } = parsePage(req);
+    const total = await prisma.pendingApproval.count();
+    const rows = await prisma.pendingApproval.findMany({
+      orderBy: { createdAt: "desc" },
+      skip,
+      take,
+    });
+    return ok(res, paginate(rows.map(approvalRow), total, page, perPage, req.path));
+  })
+);
+
+// ---------------------------------------------------------------------------
+// POST /api/pending_approvals/store — create (multipart).
+// ---------------------------------------------------------------------------
+const storeSchema = z.object({
+  p_case_id: z.string().trim().min(1, "The p_case_id field is required."),
+  simulation_link_url: z.string().optional().default(""),
+  status: statusSchema,
+  comments: z.string().optional().default(""),
+});
+
+pendingApprovalsRouter.post(
+  "/store",
+  requireAuth,
+  requirePermission("pending-approvals-store"),
+  handleApprovalUpload,
+  asyncHandler(async (req, res) => {
+    const parsed = storeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(res, 422, parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    const auth = req.auth as AuthContext;
+    const kase = await requireCase(parsed.data.p_case_id);
+    if (!kase) return fail(res, 422, "The p_case_id field is invalid.");
+
+    const f = iprChartFrom(req.files as Express.Multer.File[] | undefined);
+    const created = await prisma.pendingApproval.create({
+      data: {
+        caseId: kase.id,
+        userId: auth.userId,
+        status: parsed.data.status,
+        simulationLinkUrl: parsed.data.simulation_link_url || null,
+        comments: parsed.data.comments || null,
+        iprChart: f ? saveApprovalFile(kase.guid, f) : null,
+        createdBy: auth.userId,
+      },
+    });
+    return ok(res, approvalRow(created), "Created");
+  })
+);
+
+// ---------------------------------------------------------------------------
+// GET /api/pending_approvals/:id — detail.
+// ---------------------------------------------------------------------------
+pendingApprovalsRouter.get(
+  "/:id",
+  requireAuth,
+  requirePermission("pending-approvals-detail"),
+  asyncHandler(async (req, res) => {
+    const row = await findApproval(req.params.id);
+    if (!row) return fail(res, 404, "Not found");
+    return ok(res, approvalRow(row));
+  })
+);
+
+// ---------------------------------------------------------------------------
+// POST /api/pending_approvals/update/:id — update (multipart), same shape as store.
+// ---------------------------------------------------------------------------
+const updateSchema = z.object({
+  p_case_id: z.string().trim().optional(),
+  simulation_link_url: z.string().optional(),
+  status: statusSchema.optional(),
+  comments: z.string().optional(),
+});
+
+pendingApprovalsRouter.post(
+  "/update/:id",
+  requireAuth,
+  requirePermission("pending-approvals-update"),
+  handleApprovalUpload,
+  asyncHandler(async (req, res) => {
+    const row = await findApproval(req.params.id);
+    if (!row) return fail(res, 404, "Not found");
+
+    const parsed = updateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(res, 422, parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+
+    const data: Record<string, unknown> = {};
+    if (parsed.data.simulation_link_url !== undefined) {
+      data.simulationLinkUrl = parsed.data.simulation_link_url || null;
+    }
+    if (parsed.data.status !== undefined) data.status = parsed.data.status;
+    if (parsed.data.comments !== undefined) data.comments = parsed.data.comments || null;
+    if (parsed.data.p_case_id !== undefined) {
+      const kase = await requireCase(parsed.data.p_case_id);
+      if (!kase) return fail(res, 422, "The p_case_id field is invalid.");
+      data.caseId = kase.id;
+    }
+
+    const f = iprChartFrom(req.files as Express.Multer.File[] | undefined);
+    if (f) {
+      const kase = await prisma.patientCase.findUnique({
+        where: { id: row.caseId },
+        select: { guid: true },
+      });
+      if (!kase) return fail(res, 404, "Not found");
+      data.iprChart = saveApprovalFile(kase.guid, f);
+    }
+
+    const updated = await prisma.pendingApproval.update({ where: { id: row.id }, data });
+    return ok(res, approvalRow(updated), "Updated");
+  })
+);
+
+// ---------------------------------------------------------------------------
+// DELETE /api/pending_approvals/:id — delete row (files stay on disk).
+// ---------------------------------------------------------------------------
+pendingApprovalsRouter.delete(
+  "/:id",
+  requireAuth,
+  requirePermission("pending-approvals-delete"),
+  asyncHandler(async (req, res) => {
+    const row = await findApproval(req.params.id);
+    if (!row) return fail(res, 404, "Not found");
+    await prisma.pendingApproval.delete({ where: { id: row.id } });
+    return ok(res, null, "Deleted");
+  })
+);
+
+// ---------------------------------------------------------------------------
+// GET /api/uploads/images/:name — serve a stored approval IPR chart.
+// Bearer header only; related-users scope (D-4B-2); scope miss → 404.
+// ---------------------------------------------------------------------------
+pendingApprovalsMiscRouter.get(
+  "/uploads/images/:name",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const name = String(req.params.name);
+    if (name !== path.basename(name)) return fail(res, 404, "Not found");
+
+    const row = await prisma.pendingApproval.findFirst({
+      where: { iprChart: name },
+      include: {
+        pCase: {
+          select: {
+            guid: true,
+            createdBy: true,
+            clientId: true,
+            plannerId: true,
+            qaId: true,
+            postProcessingId: true,
+          },
+        },
+      },
+    });
+    if (!row) return fail(res, 404, "Not found");
+    if (!actorCanAccessCase(req.auth!, row.pCase)) return fail(res, 404, "Not found");
+
+    if (!streamFile(res, path.join(STORAGE_DIR, row.pCase.guid, name))) {
+      return fail(res, 404, "File not found");
+    }
+  })
+);

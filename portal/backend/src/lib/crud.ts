@@ -1,0 +1,170 @@
+// Generic CRUD parity router (blueprint §4.1, ARCHITECTURE §5).
+// One implementation of the 5 shared verbs — every resource group (roles,
+// permissions, teams, sub-clients, users) follows the SAME contract:
+//   GET    /<base>              → list   (paginator)      perm `<perms>-list`
+//   POST   /<base>/store        → create                  perm `<perms>-store`
+//   GET    /<base>/:id          → detail                  perm `<perms>-detail`
+//   POST   /<base>/update/:id   → update (POST-only!)     perm `<perms>-update`
+//   DELETE /<base>/:id          → soft delete             perm `<perms>-delete`
+// `:id` accepts numeric id OR guid (ARCHITECTURE §5: public URLs use guid,
+// but the SPA's /:id screens also send numeric ids — both resolve).
+// Soft deletes: list/detail exclude deletedAt rows (QA §10).
+import type { Router, Request } from "express";
+import { Router as createRouter } from "express";
+import type { ZodType } from "zod";
+import { ok, fail, asyncHandler } from "./envelope.js";
+import { requireAuth } from "./auth.js";
+import { requirePermission } from "../middleware/rbac.js";
+import { paginate, parsePage } from "./paginate.js";
+
+// Loose Prisma delegate (prisma.role / prisma.permission / …) — the factory
+// only calls these five methods.
+type Delegate = Record<string, (args: never) => Promise<unknown>>;
+
+export const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+
+// Match by numeric id OR guid, always excluding soft-deleted rows.
+export function activeMatch(param: string) {
+  const q = String(param);
+  const byId = /^\d+$/.test(q) ? { id: Number(q) } : { guid: q };
+  return { deletedAt: null, ...byId };
+}
+
+export interface CrudConfig {
+  base: string; // mounted under /api — e.g. "/roles"
+  perms: string; // slug prefix — "roles" → roles-list/store/detail/update/delete
+  delegate: Delegate;
+  map: (row: any) => unknown; // Prisma row → API JSON (snake_case)
+  include?: unknown; // Prisma include for list+detail
+  storeSchema: ZodType<any>;
+  updateSchema: ZodType<any>;
+  toPrisma: (body: any, mode: "create" | "update") => Record<string, unknown>;
+  uniqueField?: { field: string; message: string }; // duplicate → 422 (Laravel validation text)
+  // Extra top-level keys on the LIST response only (recon §5.4: /roles adds `role`).
+  topLevel?: (req: Request) => Record<string, unknown>;
+  createdBy?: boolean; // stamp createdBy from auth (teams, sub-clients)
+}
+
+export function crudRouter(cfg: CrudConfig): Router {
+  const router = createRouter();
+  const P = cfg.perms;
+  const gate = (action: string) => [requireAuth, requirePermission(`${P}-${action}`)];
+  const d = cfg.delegate as any;
+
+  // GET /<base> — paginated list, deleted rows excluded.
+  router.get(
+    "/",
+    ...gate("list"),
+    asyncHandler(async (req, res) => {
+      const { page, perPage, skip, take } = parsePage(req);
+      const where = { deletedAt: null };
+      const [rows, total] = await Promise.all([
+        d.findMany({ where, include: cfg.include, orderBy: { id: "asc" }, skip, take }),
+        d.count({ where }),
+      ]);
+      const paginator = paginate(rows.map(cfg.map), total, page, perPage, req.path);
+      return res.status(200).json({
+        message: "OK",
+        data: paginator,
+        status: 200,
+        ...(cfg.topLevel ? cfg.topLevel(req) : {}),
+      });
+    })
+  );
+
+  // POST /<base>/store
+  router.post(
+    "/store",
+    ...gate("store"),
+    asyncHandler(async (req, res) => {
+      const parsed = cfg.storeSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return fail(res, 422, parsed.error.issues[0]?.message ?? "Invalid input");
+      }
+      // Laravel-style unique validation (e.g. "The name has already been taken.")
+      if (cfg.uniqueField) {
+        const value = parsed.data[cfg.uniqueField.field];
+        if (value != null) {
+          const dupe = await d.findFirst({
+            where: { deletedAt: null, [cfg.uniqueField.field]: value },
+          });
+          if (dupe) return fail(res, 422, cfg.uniqueField.message);
+        }
+      }
+      const data = cfg.toPrisma(parsed.data, "create");
+      if (cfg.createdBy && req.auth) data.createdBy = req.auth.userId;
+      const row = await d.create({ data, include: cfg.include });
+      return ok(res, cfg.map(row), "Created");
+    })
+  );
+
+  // GET /<base>/:id — detail (id or guid)
+  router.get(
+    "/:id",
+    ...gate("detail"),
+    asyncHandler(async (req, res) => {
+      const row = await d.findFirst({ where: activeMatch(req.params.id!), include: cfg.include });
+      if (!row) return fail(res, 404, "Not found");
+      return ok(res, cfg.map(row), "OK");
+    })
+  );
+
+  // POST /<base>/update/:id — POST-only writes (no PUT/PATCH anywhere — recon §1)
+  router.post(
+    "/update/:id",
+    ...gate("update"),
+    asyncHandler(async (req, res) => {
+      const parsed = cfg.updateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return fail(res, 422, parsed.error.issues[0]?.message ?? "Invalid input");
+      }
+      const existing = await d.findFirst({ where: activeMatch(req.params.id!) });
+      if (!existing) return fail(res, 404, "Not found");
+      // Unique check on update too — exclude the row being updated.
+      if (cfg.uniqueField) {
+        const value = parsed.data[cfg.uniqueField.field];
+        if (value != null) {
+          const dupeMsg = await assertUnique(
+            d,
+            cfg.uniqueField.field,
+            value,
+            cfg.uniqueField.message,
+            existing.id
+          );
+          if (dupeMsg) return fail(res, 422, dupeMsg);
+        }
+      }
+      const data = cfg.toPrisma(parsed.data, "update");
+      const row = await d.update({ where: { id: existing.id }, data, include: cfg.include });
+      return ok(res, cfg.map(row), "Updated");
+    })
+  );
+
+  // DELETE /<base>/:id — soft delete (recon §1: detail+delete share the path)
+  router.delete(
+    "/:id",
+    ...gate("delete"),
+    asyncHandler(async (req, res) => {
+      const existing = await d.findFirst({ where: activeMatch(req.params.id!) });
+      if (!existing) return fail(res, 404, "Not found");
+      const row = await d.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
+      return ok(res, cfg.map(row), "Deleted");
+    })
+  );
+
+  return router;
+}
+
+// Shared unique-check used by the hand-rolled users router (username/email).
+export async function assertUnique(
+  delegate: any,
+  field: string,
+  value: string,
+  message: string,
+  excludeId?: number
+): Promise<string | null> {
+  const hit = await delegate.findFirst({
+    where: { deletedAt: null, [field]: value, ...(excludeId ? { NOT: { id: excludeId } } : {}) },
+  });
+  return hit ? message : null;
+}

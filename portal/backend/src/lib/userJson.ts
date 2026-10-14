@@ -112,8 +112,11 @@ export async function computeUserCounts(uid: number): Promise<UserCounts> {
     notifications_case_submission_count: unread,
     cases_count: total,
   };
-  // Per-status global counters: cases_1_count … cases_19_count
-  for (let n = 1; n <= 19; n++) counts[`cases_${n}_count`] = 0;
+  // Per-status global counters: cases_0_count … cases_19_count
+  // D-4B-6: start at 0 (recon §5.10 implies cases_0…cases_16; a captured
+  // payload included cases_0_count — the 17-dead claim covers statuses 1/2/17,
+  // not the 0 counter). Dashboard tile math is cases_N / cases_count.
+  for (let n = 0; n <= 19; n++) counts[`cases_${n}_count`] = 0;
   for (const row of byStatus) counts[`cases_${row.status}_count`] = row._count;
   return counts;
 }

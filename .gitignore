@@ -9,6 +9,7 @@ dist/
 
 # Dev infrastructure (Postgres data lives outside repo; only logs)
 dev/*.log
+**/dev/logs/
 
 # Runtime storage (uploaded files)
 storage/

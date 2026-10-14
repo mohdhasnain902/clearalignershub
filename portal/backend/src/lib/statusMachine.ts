@@ -260,8 +260,10 @@ export async function applyStatusChange(
   if (!kase || kase.deletedAt) throw new StatusMachineError(404, "Case not found");
 
   if (!canTransition(actor, kase.status, to)) {
+    // Contract: guard blocks are 403 envelopes (ARCHITECTURE §6 / QA §6) —
+    // covers perm, from-status AND D1/D3 username gates in one place.
     throw new StatusMachineError(
-      422,
+      403,
       `Invalid status transition: ${STATUS_LABELS[kase.status] ?? kase.status} → ${STATUS_LABELS[to] ?? to}`
     );
   }

@@ -256,14 +256,14 @@ test("applyStatusChange: D1 — non-super_admin cannot 15 from 7; admin can", as
   });
   await assert.rejects(
     applyStatusChange(prisma, { caseId: fresh.id, to: 15, actor: ORTHO }),
-    (e: StatusMachineError) => e.httpStatus === 422
+    (e: StatusMachineError) => e.httpStatus === 403
   );
   const r = await applyStatusChange(prisma, { caseId: fresh.id, to: 15, actor: ADMIN });
   assert.equal(r.caseStatus, 15);
   // V() absent for 15 (Q4 row only)
   assert.equal(r.commentIds.length, 0);
   // D3: 15→16 admin only
-  await assert.rejects(applyStatusChange(prisma, { caseId: fresh.id, to: 16, actor: ORTHO }), (e: StatusMachineError) => e.httpStatus === 422);
+  await assert.rejects(applyStatusChange(prisma, { caseId: fresh.id, to: 16, actor: ORTHO }), (e: StatusMachineError) => e.httpStatus === 403);
   const r16 = await applyStatusChange(prisma, { caseId: fresh.id, to: 16, actor: ADMIN });
   assert.equal(r16.caseStatus, 16);
   const c16 = await prisma.caseStatusComment.findUnique({ where: { id: r16.commentIds[0] } });
@@ -298,6 +298,6 @@ test("applyStatusChange: invalid transition / missing case", async () => {
   // 18→3 excluded by notFrom
   await assert.rejects(
     applyStatusChange(prisma, { caseId, to: 3, actor: QA }),
-    (e: StatusMachineError) => e.httpStatus === 422
+    (e: StatusMachineError) => e.httpStatus === 403
   );
 });

@@ -60,6 +60,7 @@ model User {
   qaCases        PatientCase[] @relation("QACases")
   postCases      PatientCase[] @relation("PostCases")
   submittedCases PatientCase[] @relation("CreatorCases")
+  clientCases    PatientCase[] @relation("ClientCases") // cases this user owns (clinic_name filter + IDOR scope)
   statusHistory  CaseStatusUser[]
 
   @@index([username])
@@ -79,11 +80,13 @@ model Role {
 }
 
 model Permission {
-  id        Int      @id @default(autoincrement())
-  guid      String   @unique @default(uuid())
-  name      String   @unique
-  guardName String   @default("web")
+  id        Int       @id @default(autoincrement())
+  guid      String    @unique @default(uuid())
+  name      String    @unique
+  guardName String    @default("web")
   deletedAt DateTime?
+  createdAt DateTime  @default(now()) // §5.4 parity: permission rows expose created_at/updated_at
+  updatedAt DateTime  @default(now()) @updatedAt // default backfills the 80 existing seed rows
 
   roles RolePermission[]
 }
@@ -154,7 +157,8 @@ model PatientCase {
 
   createdBy Int    // submitting user (creator/admin)
   creator   User   @relation("CreatorCases", fields: [createdBy], references: [id])
-  clientId  Int? // owning client user (scalar — User sketch has no back-relation)
+  clientId  Int? // owning client user
+  client    User?    @relation("ClientCases", fields: [clientId], references: [id]) // Phase 4: clinic_name filter + client IDOR scope
   subClientId Int?
   subClient  SubClient? @relation(fields: [subClientId], references: [id])
 
