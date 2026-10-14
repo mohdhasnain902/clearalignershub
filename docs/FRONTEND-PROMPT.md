@@ -157,7 +157,7 @@ Route (VR @3276508). **Parity bug + decision D10:** the original route gate is a
 - **Submit Plan** → `POST /case_plans/upload` with `p_case_id`, `case_plans` = `JSON.stringify(rows)` (the non-file fields), and one `ipr_chart_files[i]` entry per row that has a file. Fire-and-observe the original's FormData keys exactly.
 - **All plans** list → `GET /case_plans/:caseId`; each row: IPR chart link, simulation link, text notes, Edit / Delete / View actions.
 - **Edit row** → single-row update: `POST /case_plans/upload/:id` with `ipr_chart` (file), `simulation_link_url`, `text_notes` (no `case_plans` JSON on the update path).
-- **View** → PDF iframe `src = ${API_BASE}/uploads/pdf/${ipr_chart}` (the original hardcodes `https://api.casesportal.com/...`; we use the relative `/api` base — cosmetic).
+- **View** → the original iframe-src trick `src = ${API}/uploads/pdf/${ipr_chart}` is **dead on the rebuild**: `/api/uploads/pdf/:name` is bearer-auth'd (no `?token=` in URLs — §12), so a bare iframe gets 401. Fetch the file with the Authorization header (`GET /api/uploads/pdf/${ipr_chart}` → blob → `URL.createObjectURL`), then render the iframe/object with the objectURL; revoke on unmount. (Backend: `portal/backend/src/routes/casePlans.ts` serves it.)
 - **Delete** → `DELETE /case_plans/:id` behind a confirm dialog.
 - **`.zip` dropzone** (separate from the per-row file inputs) → field name **`ipr_chart_zip`**, `POST` to the plan upload endpoint with a visible progress bar (original uses an axios upload-progress handler; mirror the UX).
 - Edit/Delete buttons gated `case-plans-update` / `case-plans-delete` (the original only checks `case-plans-update` for the Create tab; we keep the finer split from the API permissions table).
@@ -182,7 +182,7 @@ All four routes are **correctly gated** in the original (`pending-approvals-list
 
 Submit → `POST /pending-approvals/store` or `POST /pending-approvals/update/:id` (both multipart). Page title `Pending Approval ` *(sic, trailing space)* on both forms; submit labels `Create Approval ` / `Update Approval `.
 
-**Detail** (`GET /pending-approvals/:id`): `ipr_chart` rendered as a link to `${API}/uploads/images/${ipr_chart}` (original hardcodes `https://api.casesportal.com` — we use the relative base), `comments` rendered **sanitized** (original used raw `dangerouslySetInnerHTML` — we don't), `simulation_link_url` as a link. Delete from the list/detail behind a confirm (`DELETE /pending-approvals/:id`).
+**Detail** (`GET /pending-approvals/:id`): `ipr_chart` fetched via the same **fetch-blob** pattern as §8A View (`GET /api/uploads/images/${ipr_chart}` with the Authorization header → objectURL; never a bare `<a href>` / `<img src>` and never `?token=` — the original hardcoded `https://api.casesportal.com/uploads/images/...` as an open link, which our auth'd route cannot mirror), `comments` rendered **sanitized** (original used raw `dangerouslySetInnerHTML` — we don't), `simulation_link_url` as a link. Delete from the list/detail behind a confirm (`DELETE /pending-approvals/:id`).
 
 ---
 
@@ -229,13 +229,15 @@ Shared pattern for users/roles/permissions/teams/sub-clients/approvals:
 
 ## 11. Notifications
 
-`GET /notifications?current_page=N&paginate=yes` → rows (title, body, url_action, is_read, created_at). `POST /notifications_read_all`. Badge count: `notifications_admin_count` (super_admin) or `notifications_case_submission_count` (case_submission) from session; other roles see 0 badge. Row click → `url_action` route.
+`GET /notifications?current_page=N&paginate=yes` → rows (title, body, url_action, is_read, created_at). `GET /notifications/:id` detail. `POST /notifications_read_all` (self — clears the auth user's own unread; no permission slug required). Badge count: `notifications_admin_count` (super_admin) or `notifications_case_submission_count` (case_submission) from session; other roles see 0 badge. Row click → `url_action` route.
+
+**Writes (`POST /notifications/store`):** **no `notifications-*` permission slug exists** (recon §7 — never invent one). The SPA exposes **no self-serve create UI** (recon zero-write; the screen is list/read-only), so the endpoint is staff-only by **role**: `super_admin` + `case_submission` → 403 for everyone else (deviation D-4B-1, logged in `portal/IMPLEMENTATION_LOG.md` — the original's gate is unknown, this is a safe-default tightening). Body: `{title, body, url_action, user_id}` (multipart tolerated; `user_id` = notification recipient). Server stamps `created_by` = actor; unread counters pick it up automatically via `userJson.ts`.
 
 ---
 
 ## 12. File handling
 
-Upload with the owning form (multipart field names from recon §8 / §4.2). Preview: authenticated `<img>`/`<a href="/api/files/:guid">` (token via query `?token=` or fetch-blob — pick fetch-blob to keep token out of URLs). Show file-size and type guards client-side (STL/ZIP/PDF/PNG/JPG; ≤200 MB).
+Upload with the owning form (multipart field names from recon §8 / §4.2). Preview/download of any protected file — case files (`GET /api/files/:guid`), case-plan IPR charts (`GET /api/uploads/pdf/:name`), approval IPR charts (`GET /api/uploads/images/:name`) — is **fetch-blob only**: request with the `Authorization: Bearer …` header, read the response as a blob, `URL.createObjectURL` for `<img>`/`<iframe>`/download, revoke the objectURL on unmount. **Never** `?token=` in URLs (leaks via logs/history/referrer) and never a bare `<img src>`/`<a href>` to an auth'd route (401). Show file-size and type guards client-side (STL/ZIP/PDF/PNG/JPG; ≤200 MB).
 
 ---
 
