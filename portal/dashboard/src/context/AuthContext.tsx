@@ -1,95 +1,104 @@
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react'
+import { authApi, tokenStore, SessionUser } from '../api'
 
-export interface User {
-  id: string
-  email: string
-  name: string
-  role: 'admin' | 'doctor' | 'patient'
-  isActive?: boolean
-  createdAt?: string
-}
+// AuthContext per FRONTEND-PROMPT §3:
+//   { user, permissions: string[], roles, token, has(slug), logout() }
+// bootstrapped from GET /user/get_user_from_token (§1).
 
 interface AuthContextType {
-  user: User | null
+  user: SessionUser | null
+  permissions: string[]
+  roles: string[]
+  token: string | null
+  /** true while the bootstrap request is in flight (initial session restore). */
   loading: boolean
-  login: (email: string, password: string) => Promise<void>
-  logout: () => Promise<void>
+  has: (slug: string) => boolean
+  login: (identifier: string, password: string) => Promise<void>
+  logout: () => void
   refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-// Refresh access token before it expires — every 10 minutes keeps session alive
-const REFRESH_INTERVAL = 10 * 60 * 1000 // 10 minutes
-
-async function silentRefresh(): Promise<boolean> {
-  try {
-    const res = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
-    return res.ok
-  } catch {
-    return false
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUser] = useState<SessionUser | null>(null)
+  const [token, setToken] = useState<string | null>(() => tokenStore.get())
   const [loading, setLoading] = useState(true)
 
+  // Session restore / refresh: GET /user/get_user_from_token.
+  // A 401 inside request() clears the token and redirects to /login itself (§1);
+  // here we only mirror the (possibly null) session into state.
   const refreshUser = useCallback(async () => {
-    try {
-      const res = await fetch('/api/auth/me', { credentials: 'include' })
-      if (res.ok) {
-        const data = await res.json()
-        setUser(data)
-      } else {
-        setUser(null)
-      }
-    } catch {
+    if (!tokenStore.get()) {
       setUser(null)
+      return
     }
+    const me = await authApi.me()
+    setUser(me)
   }, [])
 
   useEffect(() => {
-    refreshUser().finally(() => setLoading(false))
+    refreshUser()
+      .catch(() => setUser(null)) // network / 401 already handled in request()
+      .finally(() => setLoading(false))
   }, [refreshUser])
 
-  // Auto-refresh access token every 10 minutes to stay logged in
-  useEffect(() => {
-    const interval = setInterval(() => {
-      silentRefresh()
-    }, REFRESH_INTERVAL)
-    return () => clearInterval(interval)
+  // §4: store data.token → bootstrap session → caller navigates to /dashboard.
+  const login = useCallback(
+    async (identifier: string, password: string) => {
+      const { token: fresh } = await authApi.login(identifier, password)
+      tokenStore.set(fresh)
+      setToken(fresh)
+      try {
+        await refreshUser()
+      } catch (err) {
+        // Token minted but bootstrap failed — do not keep a half session.
+        tokenStore.clear()
+        setToken(null)
+        setUser(null)
+        throw err
+      }
+    },
+    [refreshUser],
+  )
+
+  // §3: logout = clear token → /login (full navigation so all client state resets).
+  const logout = useCallback(() => {
+    tokenStore.clear()
+    setToken(null)
+    setUser(null)
+    window.location.assign('/login')
   }, [])
 
-  const login = async (email: string, password: string) => {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ email, password }),
-    })
-    if (!res.ok) {
-      const data = await res.json()
-      throw new Error(data.error || 'Login failed')
-    }
-    const data = await res.json()
-    setUser(data.user)
-  }
-
-  const logout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
-    setUser(null)
-  }
-
-  return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
-      {children}
-    </AuthContext.Provider>
+  // Seed '*' (super_admin wildcard syntax in the permission seed) = allow all.
+  const has = useCallback(
+    (slug: string) => {
+      const perms = user?.permissions ?? []
+      return perms.includes('*') || perms.includes(slug)
+    },
+    [user],
   )
+
+  const value = useMemo<AuthContextType>(
+    () => ({
+      user,
+      permissions: user?.permissions ?? [],
+      roles: user?.roles ?? [],
+      token,
+      loading,
+      has,
+      login,
+      logout,
+      refreshUser,
+    }),
+    [user, token, loading, has, login, logout, refreshUser],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) throw new Error('useAuth must be used within AuthProvider')
-  return context
+export function useAuth(): AuthContextType {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>')
+  return ctx
 }

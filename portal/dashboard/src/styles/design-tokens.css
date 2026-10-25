@@ -46,6 +46,9 @@
   /* Legacy aliases for components.css compat */
   --bg-primary: #FFFFFF;
   --bg-secondary: #F8F9FA;
+  /* 3rd surface rung (sage brand neutral = --bg-sage). Defined here (was
+     referenced everywhere but never defined → resolved to none/transparent). */
+  --bg-tertiary: var(--bg-sage);
   --fg-primary: #2C3329;
   --fg-secondary: #5A6355;
   --fg-muted: #8A9485;

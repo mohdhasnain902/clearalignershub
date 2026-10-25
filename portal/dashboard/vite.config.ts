@@ -9,9 +9,14 @@ export default defineConfig({
   },
   server: {
     port: 5174,
+    // Bind all interfaces: default host:'localhost' resolved ::1-only, so
+    // IPv4 localhost requests missed the app (and could hit a stray server
+    // squatting 0.0.0.0:5174 — regression doc 2026-10-18).
+    host: true,
     proxy: {
+      // FRONTEND-PROMPT §1: API base /api → Vite proxy → backend :4000 (dev).
       '/api': {
-        target: 'http://localhost:3000',
+        target: 'http://localhost:4000',
         changeOrigin: true,
       },
     },

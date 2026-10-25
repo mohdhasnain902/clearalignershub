@@ -1,196 +1,118 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { casesApi } from '../api'
-import { motion } from 'framer-motion'
+import { dashboardApi, statusCount, userCount, SessionUser } from '../api'
+
+// ---------------------------------------------------------------------------
+// §5 Dashboard — tile board (blueprint §7.6). Pure divs, no headings/table.
+// Each tile: verbatim MAP_TILE label (spaces preserved via white-space:pre),
+// link /cases/N (All cases → /cases/), count from GET /admin/dashboard
+// (cases_N_count / cases_count), share = count/total*100 (2 decimals),
+// icon "go" when share ≥ 50% else "Oo". No tiles for statuses 5, 17, 18.
+// Role visibility per blueprint §7.6 "Visible to roles"; D1: tiles 15/19
+// are super_admin only (replaces the CAaligner@cco username check).
+// ---------------------------------------------------------------------------
+
+/** Blueprint "(post group)" rows: 9, 10, 12, 13, 14, 16. */
+const POST_GROUP = ['super_admin', 'case_submission', 'post_processing', 'client', 'sub_client']
+
+interface TileDef {
+  /** status id for /cases/:casestatus and cases_N_count; null = All cases. */
+  id: number | null
+  /** MAP_TILE label verbatim — leading/trailing spaces are load-bearing (§5). */
+  label: string
+  /** null = unguarded (all roles); otherwise user must hold one of these. */
+  roles: string[] | null
+}
+
+// Order = blueprint §7.6 table order, byte-verified against docs/CASESPORTAL-BLUEPRINT.md.
+const TILES: TileDef[] = [
+  { id: null, label: ' All cases ', roles: ['super_admin', 'case_submission'] },
+  { id: 1, label: 'New Cases ', roles: null },
+  { id: 2, label: 'In Planning ', roles: ['super_admin', 'client', 'sub_client', 'case_submission'] },
+  { id: 3, label: 'In Quality Check ', roles: ['super_admin', 'case_submission', 'quality_check', 'treatment_planner'] },
+  { id: 6, label: 'QC Rejected  ', roles: ['super_admin', 'treatment_planner', 'quality_check'] },
+  { id: 4, label: 'On Hold ', roles: ['super_admin', 'case_submission', 'treatment_planner', 'client', 'sub_client'] },
+  { id: 7, label: 'Pending Ortho Check', roles: ['super_admin', 'case_submission', 'quality_check', 'client', 'sub_client'] },
+  { id: 8, label: 'Need Case modifications ', roles: ['super_admin', 'case_submission', 'treatment_planner', 'quality_check', 'client', 'sub_client'] },
+  { id: 11, label: 'Step-Files Ready', roles: POST_GROUP },
+  { id: 10, label: 'Pending Container files', roles: POST_GROUP },
+  { id: 15, label: 'Approved Plan', roles: ['super_admin'] },
+  { id: 19, label: 'Canceled Case', roles: ['super_admin'] },
+  { id: 12, label: 'Container Files Ready', roles: POST_GROUP },
+  { id: 16, label: 'Direct printing files ready', roles: POST_GROUP },
+  { id: 9, label: 'Pending Step files', roles: POST_GROUP },
+  { id: 13, label: 'Need Stl File Modification', roles: POST_GROUP },
+  { id: 14, label: 'Need Container File Modifications', roles: POST_GROUP },
+]
+
+/** A tile shows when unguarded or when the user's roles[] intersects the list. */
+function visible(tile: TileDef, roles: string[]): boolean {
+  if (tile.roles === null) return true
+  return roles.some((r) => tile.roles!.includes(r))
+}
 
 export default function UserDashboard() {
   const { user, loading: authLoading } = useAuth()
-  const [cases, setCases] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [showNewCase, setShowNewCase] = useState(false)
-  const [newCase, setNewCase] = useState({ caseName: '', description: '', patientName: '', patientAge: '', patientNotes: '' })
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState('')
+  // §5 feed: GET /admin/dashboard; session user is the fallback until it lands.
+  const [feed, setFeed] = useState<SessionUser | null>(null)
 
   useEffect(() => {
-    if (!authLoading && !user) return
-    loadCases()
-  }, [user, authLoading, statusFilter, searchTerm])
-
-  const loadCases = async () => {
-    try {
-      setLoading(true)
-      const params: any = {}
-      if (statusFilter) params.status = statusFilter
-      if (searchTerm) params.search = searchTerm
-      const data = await casesApi.list(params)
-      setCases(data.cases)
-    } catch {
-      setError('Failed to load cases')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleCreateCase = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSubmitting(true)
-    setError('')
-    try {
-      await casesApi.create({
-        caseName: newCase.caseName,
-        description: newCase.description || undefined,
-        patientName: newCase.patientName || undefined,
-        patientAge: newCase.patientAge ? parseInt(newCase.patientAge) : undefined,
-        patientNotes: newCase.patientNotes || undefined,
-      })
-      setShowNewCase(false)
-      setNewCase({ caseName: '', description: '', patientName: '', patientAge: '', patientNotes: '' })
-      loadCases()
-    } catch (err: any) {
-      setError(err.message || 'Failed to create case')
-    } finally {
-      setSubmitting(false)
-    }
-  }
+    if (authLoading || !user) return
+    dashboardApi
+      .get()
+      .then(setFeed)
+      .catch(() => setFeed(null)) // counts fall back to the bootstrap payload
+  }, [user, authLoading])
 
   if (authLoading || !user) return null
 
-  const statusColors: Record<string, string> = {
-    pending: 'badge-pending',
-    in_progress: 'badge-in_progress',
-    review: 'badge-review',
-    completed: 'badge-completed',
-  }
+  // Counts: fresh feed when available, else the bootstrap session payload.
+  const counts: SessionUser = feed ?? user
+  const total = userCount(counts, 'cases_count')
+
+  const shown = TILES.filter((t) => visible(t, user.roles))
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[--charcoal]">My Cases</h1>
-          <p className="text-[--fg-muted] text-sm mt-1">{user.name} — {cases.length} case{cases.length !== 1 ? 's' : ''}</p>
-        </div>
-        <div className="toolbar">
-          <div className="toolbar-search">
-            <input
-              type="text"
-              placeholder="Search cases..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="input"
-            />
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="input"
-            style={{ width: 'auto' }}
+    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
+      {shown.map((tile) => {
+        const count = tile.id === null ? total : statusCount(counts, tile.id)
+        // Share guard: empty board → 0.00% (no NaN% when cases_count = 0).
+        const pct = total > 0 ? (count / total) * 100 : 0
+        const share = pct.toFixed(2) + '%'
+        const icon = pct >= 50 ? 'go' : 'Oo'
+        return (
+          <Link
+            key={tile.label}
+            to={tile.id === null ? '/cases/' : `/cases/${tile.id}`}
+            className="card hover-lift cursor-pointer group flex flex-col gap-3 p-6 min-h-[9.5rem]"
+            data-testid={tile.id === null ? 'tile-all' : `tile-${tile.id}`}
           >
-            <option value="">All statuses</option>
-            <option value="pending">Pending</option>
-            <option value="in_progress">In Progress</option>
-            <option value="review">Review</option>
-            <option value="completed">Completed</option>
-          </select>
-          <button
-            onClick={() => setShowNewCase(true)}
-            className="btn btn-primary"
-          >
-            New Case
-          </button>
-        </div>
-      </div>
-
-      {error && <div className="alert alert-error">{error}</div>}
-
-      {/* Cases grid */}
-      {loading ? (
-        <div className="grid-cards stagger">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="skeleton" style={{ height: '8rem' }} />
-          ))}
-        </div>
-      ) : cases.length === 0 ? (
-        <div className="text-center py-16">
-          <p className="text-[--fg-muted]">No cases yet</p>
-          <button onClick={() => setShowNewCase(true)} className="mt-4 text-[--olive-primary] text-sm hover:underline">Create your first case</button>
-        </div>
-      ) : (
-        <div className="grid-cards stagger">
-          {cases.map((c) => (
-            <motion.a
-              key={c.id}
-              href={`/dashboard/cases/${c.id}`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="card hover-lift cursor-pointer group"
+            {/* white-space:pre keeps the verbatim label spacing (§5); no
+                text-transform — the DOM label must stay byte-exact. */}
+            <span
+              className="text-sm font-medium text-[--slate]"
+              style={{ whiteSpace: 'pre' }}
+              data-testid={tile.id === null ? 'tile-label-all' : `tile-label-${tile.id}`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="text-[--charcoal] font-semibold group-hover:text-[--olive-primary] transition-colors">{c.caseName}</h3>
-                <span className={`badge ${statusColors[c.status] || ''}`}>
-                  {c.status.replace('_', ' ')}
-                </span>
-              </div>
-              {c.patientName && <p className="text-[--fg-muted] text-xs mt-2">Patient: {c.patientName}{c.patientAge ? `, ${c.patientAge}y` : ''}</p>}
-              <p className="text-[--fg-muted] text-xs mt-1 line-clamp-2">{c.description || 'No description'}</p>
-              <div className="flex items-center gap-3 mt-3 text-[--fg-muted] text-xs">
-                <span>{c.files?.length || 0} file{c.files?.length !== 1 ? 's' : ''}</span>
-                <span>·</span>
-                <span>{new Date(c.createdAt).toLocaleDateString()}</span>
-              </div>
-            </motion.a>
-          ))}
-        </div>
-      )}
-
-      {/* New case modal */}
-      {showNewCase && (
-        <div className="modal-overlay" onClick={() => setShowNewCase(false)}>
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            onClick={(e) => e.stopPropagation()}
-            className="modal"
-          >
-            <div className="modal-header">
-              <h2 className="modal-title">Create New Case</h2>
+              {tile.label}
+            </span>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="tile-count text-4xl font-bold text-[--charcoal] group-hover:text-[--olive-primary] transition-colors">
+                {count}
+              </span>
+              <span className="text-xs font-mono text-[--gray-muted]">{share}</span>
             </div>
-            <form onSubmit={handleCreateCase} className="space-y-4">
-              <div>
-                <label className="label">Case Name *</label>
-                <input required value={newCase.caseName} onChange={(e) => setNewCase({ ...newCase, caseName: e.target.value })} className="input" placeholder="e.g. Lower Arch Expansion" />
-              </div>
-              <div>
-                <label className="label">Description</label>
-                <textarea rows={3} value={newCase.description} onChange={(e) => setNewCase({ ...newCase, description: e.target.value })} className="input resize-none" placeholder="Case details..." />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="label">Patient Name</label>
-                  <input value={newCase.patientName} onChange={(e) => setNewCase({ ...newCase, patientName: e.target.value })} className="input" placeholder="Full name" />
-                </div>
-                <div>
-                  <label className="label">Patient Age</label>
-                  <input type="number" value={newCase.patientAge} onChange={(e) => setNewCase({ ...newCase, patientAge: e.target.value })} className="input" placeholder="Age" />
-                </div>
-              </div>
-              <div>
-                <label className="label">Patient Notes</label>
-                <textarea rows={2} value={newCase.patientNotes} onChange={(e) => setNewCase({ ...newCase, patientNotes: e.target.value })} className="input resize-none" placeholder="Medical notes..." />
-              </div>
-              <div className="flex gap-3 justify-end">
-                <button type="button" onClick={() => setShowNewCase(false)} className="btn btn-ghost btn-sm">Cancel</button>
-                <button type="submit" disabled={submitting} className="btn btn-primary btn-sm">
-                  {submitting ? 'Creating...' : 'Create Case'}
-                </button>
-              </div>
-            </form>
-          </motion.div>
-        </div>
-      )}
+            <span
+              className={`text-xs font-semibold ${
+                pct >= 50 ? 'text-[--olive-primary]' : 'text-[--gray-muted]'
+              }`}
+            >
+              {icon}
+            </span>
+          </Link>
+        )
+      })}
     </div>
   )
 }

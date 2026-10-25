@@ -2,11 +2,15 @@ import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
+import { ApiError } from '../api'
+import { useToast } from '../components/Toast'
 
 export default function LoginPage() {
   const { login, user, loading } = useAuth()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+  const toast = useToast()
+  // §4: username/email + password (identifier sent in the `email` field).
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [btnLoading, setBtnLoading] = useState(false)
@@ -16,10 +20,14 @@ export default function LoginPage() {
     setError('')
     setBtnLoading(true)
     try {
-      await login(email, password)
+      // §4: POST /login → store data.token → bootstrap session → /dashboard.
+      await login(identifier, password)
       navigate('/dashboard')
-    } catch (err: any) {
-      setError(err.message || 'Login failed')
+    } catch (err) {
+      // §1/§4: error toast from envelope `message` (inline copy kept for a11y).
+      const message = err instanceof ApiError ? err.message : 'Login failed'
+      setError(message)
+      toast.error(message)
     } finally {
       setBtnLoading(false)
     }
@@ -57,13 +65,14 @@ export default function LoginPage() {
         >
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="label">EMAIL</label>
+              <label className="label">USERNAME / EMAIL</label>
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                type="text"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
                 className="input"
                 placeholder="you@example.com"
+                autoComplete="username"
                 required
               />
             </div>
@@ -88,16 +97,6 @@ export default function LoginPage() {
             </button>
           </form>
         </motion.div>
-
-        {/* Demo credentials */}
-        <div className="card mt-6" style={{ opacity: 0.7 }}>
-          <p className="label" style={{ marginBottom: '0.5rem' }}>DEMO ACCOUNTS</p>
-          <div className="space-y-1 text-xs text-[--slate] font-mono">
-            <p>Admin: admin@clearalignershub.com / admin123</p>
-            <p>Doctor: dr.smith@clearalignershub.com / doctor123</p>
-            <p>Patient: patient@example.com / patient123</p>
-          </div>
-        </div>
       </div>
     </div>
   )

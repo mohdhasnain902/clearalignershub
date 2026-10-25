@@ -1,237 +1,1033 @@
-import { useState, useEffect } from 'react'
+// CaseDetailPage — S6 case detail, /case-detail/:guid (FRONTEND-PROMPT §7).
+//
+// Contract sources: FRONTEND-PROMPT §7 (section order, top-line sentence table,
+// history branch rule + per-status chains, assign widget, Form A/B, STL tiles),
+// status/index.ts (MAP_B, TRANSITIONS, canTransition), lib/caseSentences.ts
+// (verbatim sentence builders), api patientCases.getDetail/assignTo/updateStatus.
+//
+// Sic strings are BYTE-VERBATIM (blueprint §341): "Stl BIte Scan File",
+// "Assign Case to Planner", "Select planner", "Assign now", "Case Status : ",
+// Form B file field names, top-line/history sentence table.
+// Parity bugs are REPLICATED unless documented: tile-4 download gate uses
+// stl_byte_scan_file (not file2) — see §7 STL tiles note.
+// Comments are sanitized (we do NOT copy the original dangerouslySetInnerHTML).
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import {
+  ApiError,
+  patientCases,
+  tokenStore,
+  type CaseDetail,
+  type CaseStatusUserRow,
+  type UserBrief,
+} from '../api'
+import { MAP_B, availableTransitions, formBOptions } from '../status'
+import {
+  historyBranch,
+  historySep,
+  historySentence,
+  historyTitle,
+  roleDisplayName,
+  topLineSentence,
+} from '../lib/caseSentences'
+import { fmtCountdown, fmtKarachi } from '../lib/caseDisplay'
 import { useAuth } from '../context/AuthContext'
-import { casesApi, filesApi } from '../api'
+import StlViewer from '../components/StlViewer'
+
+// STL storage-reference select options (§7 exact list).
+const STL_LOCATIONS = [
+  '3Shape',
+  'Medit',
+  'Itero',
+  'CsConnect',
+  'Opera',
+  'Dexis',
+  'Dscore',
+  'Owandy',
+  'AlliedStar',
+  'Shining',
+] as const
+
+// Statuses that switch the status area to Form B for post_processing/super_admin.
+const FORM_B_STATUSES = new Set([9, 10, 11, 12, 13, 14, 15])
+const FORM_B_ROLES = new Set(['post_processing', 'super_admin'])
+
+// Branch-B history card statuses that render a sentence (16/17/19 → "").
+const BRANCH_B_VISIBLE = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 18])
+// Branch-A history card statuses that render a sentence.
+const BRANCH_A_VISIBLE = new Set([1, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 18])
+// Branch-A statuses that gate off icon + header + profile img (only textt line).
+const BRANCH_A_GATED = new Set([2, 3, 6])
 
 export default function CaseDetailPage() {
-  const { id } = useParams<{ id: string }>()
-  const { user } = useAuth()
-  const [caseData, setCaseData] = useState<any>(null)
-  const [files, setFiles] = useState<any[]>([])
+  const { guid } = useParams<{ guid: string }>()
+  const { user, roles, permissions, has } = useAuth()
+
+  const [kase, setKase] = useState<CaseDetail | null>(null)
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<'uploads' | 'results' | 'info'>('info')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  // File upload state
-  const [uploading, setUploading] = useState(false)
-  const [uploadFile, setUploadFile] = useState<File | null>(null)
-  const [uploadDesc, setUploadDesc] = useState('')
-  const [uploadType, setUploadType] = useState('scan')
-
+  // Live countdown (1s interval, no color thresholds on this strip).
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!id) return
-    loadCase()
-  }, [id])
+    const t = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(t)
+  }, [])
 
-  const loadCase = async () => {
-    if (!id) return
+  // Assign widget
+  const [planners, setPlanners] = useState<UserBrief[]>([])
+  const [selectedPlanner, setSelectedPlanner] = useState('')
+  const [assigning, setAssigning] = useState(false)
+
+  // Form A (Update Case Status)
+  const [statusTo, setStatusTo] = useState('')
+  const [comments, setComments] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  // Form B (post-processing upload)
+  const [formBTo, setFormBTo] = useState('')
+  const [formBComments, setFormBComments] = useState('')
+  const [formBFile, setFormBFile] = useState<File | null>(null)
+  const [formBLink, setFormBLink] = useState('')
+
+  // Lightbox for images
+  const [lightbox, setLightbox] = useState<string | null>(null)
+  // 3D STL preview modal (additive — opens on "View 3D" per tile; lazy-loads
+  // three.js + fetches the mesh on demand, see components/StlViewer.tsx).
+  const [stlPreview, setStlPreview] = useState<{ path: string; name: string } | null>(null)
+
+  const loadCase = useCallback(async () => {
+    if (!guid) return
     try {
       setLoading(true)
-      const data = await casesApi.get(id)
-      setCaseData(data)
-      const fileList = await filesApi.listForCase(id)
-      setFiles(fileList)
-    } catch {
-      setError('Failed to load case')
+      setError('')
+      const data = await patientCases.getDetail(guid)
+      setKase(data)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Failed to load case')
+      setKase(null)
     } finally {
       setLoading(false)
     }
+  }, [guid])
+
+  useEffect(() => {
+    void loadCase()
+  }, [loadCase])
+
+  // Planners dropdown (D15) — only when assign perm is held.
+  useEffect(() => {
+    if (!has('patient-cases-case-assign-to') || !guid) return
+    let cancelled = false
+    void patientCases
+      .treatmentPlanners(guid)
+      .then((rows) => {
+        if (!cancelled) setPlanners(rows)
+      })
+      .catch(() => {
+        if (!cancelled) setPlanners([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [guid, has])
+
+  const actor = useMemo(
+    () => ({
+      permissions,
+      roles,
+      username: user?.username ?? null,
+    } as { permissions: readonly string[]; roles: readonly string[]; username?: string | null }),
+    [permissions, roles, user?.username],
+  )
+
+  // SessionUser carries roles[] only (no role_name key — userJson.ts).
+  const viewerRole = roles[0] ?? null
+  const branch = historyBranch(viewerRole)
+  const isFormBViewer =
+    kase != null && FORM_B_STATUSES.has(kase.status) && FORM_B_ROLES.has(roles[0] ?? '')
+
+  // Status area: Form A options (or empty when guards fail).
+  const formAOptions = useMemo(
+    () => (kase ? availableTransitions(actor, kase.status) : []),
+    [actor, kase],
+  )
+  const formBSelectOptions = useMemo(
+    () => (kase ? formBOptions(actor, kase.status) : []),
+    [actor, kase],
+  )
+
+  const topLine = kase ? topLineSentence(kase) : ''
+
+  // Countdown: target = start_date_time + expected_time (HOURS) * 3600s.
+  const countdown = useMemo(() => {
+    if (!kase?.start_date_time || !kase?.expected_time) return null
+    const start = new Date(kase.start_date_time).getTime()
+    const hours = parseInt(String(kase.expected_time), 10)
+    if (Number.isNaN(start) || Number.isNaN(hours)) return null
+    const target = start + 3600 * hours * 1000
+    const ms = Math.max(0, target - now)
+    return fmtCountdown(ms)
+  }, [kase?.start_date_time, kase?.expected_time, now])
+
+  const flash = (msg: string, ok = true) => {
+    if (ok) setSuccess(msg)
+    else setError(msg)
+    window.setTimeout(() => {
+      setSuccess('')
+      setError('')
+    }, 4000)
   }
 
-  const handleFileUpload = async (e: React.FormEvent) => {
+  // -------------------------------------------------------------------------
+  // Assign now → POST /patient_cases/case_assign_to
+  // p_case_status = "2" when current status is "1" else current status (sic).
+  // -------------------------------------------------------------------------
+  const handleAssign = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!uploadFile || !id) return
-    setUploading(true)
-    setError('')
-    setSuccess('')
+    if (!kase || !selectedPlanner) return
+    setAssigning(true)
     try {
-      const result = await filesApi.upload(id, uploadFile, uploadType, uploadDesc || undefined)
-      setFiles((prev) => [result, ...prev])
-      setUploadFile(null)
-      setUploadDesc('')
-      setSuccess('File uploaded successfully')
-      setTimeout(() => setSuccess(''), 3000)
-    } catch (err: any) {
-      setError(err.message || 'Upload failed')
+      const pCaseStatus = kase.status === 1 ? '2' : String(kase.status)
+      await patientCases.assignTo({
+        p_case_id: kase.guid,
+        user_id: Number(selectedPlanner),
+        p_case_status: pCaseStatus,
+      })
+      await loadCase()
+      setSelectedPlanner('')
+      flash('Case assigned')
+    } catch (err) {
+      flash(err instanceof ApiError ? err.message : 'Assign failed', false)
     } finally {
-      setUploading(false)
+      setAssigning(false)
     }
   }
 
-  if (loading) return <div className="text-center py-16"><div className="text-[--olive-primary] text-sm animate-pulse">Loading case...</div></div>
-  if (!caseData) return <div className="text-center py-16"><p className="text-red-400">Case not found</p></div>
-
-  const isAdmin = user?.role === 'admin'
-  const statusColors: Record<string, string> = {
-    pending: 'badge-pending',
-    in_progress: 'badge-in_progress',
-    review: 'badge-review',
-    completed: 'badge-completed',
+  // -------------------------------------------------------------------------
+  // Form A submit → POST /patient_cases/update_patient_case_status (multipart)
+  // -------------------------------------------------------------------------
+  const handleFormA = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!kase || !statusTo) return
+    setSubmitting(true)
+    try {
+      const fd = new FormData()
+      fd.append('p_case_id', kase.guid)
+      fd.append('case_status', statusTo)
+      // user_id is accepted for parity but ignored server-side (Q6 routing).
+      if (user?.id != null) fd.append('user_id', String(user.id))
+      if (comments.trim()) fd.append('comments', comments)
+      await patientCases.updateStatus(fd)
+      await loadCase()
+      setStatusTo('')
+      setComments('')
+      flash('Status updated')
+    } catch (err) {
+      flash(err instanceof ApiError ? err.message : 'Status update failed', false)
+    } finally {
+      setSubmitting(false)
+    }
   }
-  const filteredFiles = files.filter(
-    (f) => f.fileType === (activeTab === 'results' ? 'design' : activeTab === 'uploads' ? 'scan' : '')
-  )
+
+  // -------------------------------------------------------------------------
+  // Form B submit — same endpoint + optional stl_file_by_post_processing
+  // file OR stl_file_by_post_processing_we_transfer_link.
+  // -------------------------------------------------------------------------
+  const handleFormB = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!kase || !formBTo) return
+    if (!formBFile && !formBLink.trim()) {
+      flash('Provide a file or a WeTransfer link', false)
+      return
+    }
+    setSubmitting(true)
+    try {
+      const fd = new FormData()
+      fd.append('p_case_id', kase.guid)
+      fd.append('case_status', formBTo)
+      // Form B user_id is always the client (q) — server ignores and routes via Q6.
+      if (kase.client_id != null) fd.append('user_id', String(kase.client_id))
+      if (formBComments.trim()) fd.append('comments', formBComments)
+      if (formBFile) fd.append('stl_file_by_post_processing', formBFile)
+      if (formBLink.trim()) fd.append('stl_file_by_post_processing_we_transfer_link', formBLink.trim())
+      await patientCases.updateStatus(fd)
+      await loadCase()
+      setFormBTo('')
+      setFormBComments('')
+      setFormBFile(null)
+      setFormBLink('')
+      flash('Status updated')
+    } catch (err) {
+      flash(err instanceof ApiError ? err.message : 'Status update failed', false)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Authenticated file fetch (FP §12: fetch-blob + Bearer; never ?token= URLs).
+  // D16 dual resolution: row-backed files by row guid; scalar columns via
+  // ?field=snake_case on the case guid.
+  // -------------------------------------------------------------------------
+  const fetchFileBlob = async (path: string): Promise<Response> => {
+    const token = tokenStore.get()
+    return fetch(`/api${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+  }
+
+  const openStlPreview = (fileName: string, field: string) => {
+    if (!kase) return
+    setStlPreview({
+      path: `/files/${encodeURIComponent(kase.guid)}?field=${encodeURIComponent(field)}`,
+      name: fileName,
+    })
+  }
+
+  const downloadStl = async (
+    fileName: string | null,
+    label: string,
+    field?: string,
+  ) => {
+    if (!fileName || !kase) return
+    try {
+      const path = field
+        ? `/files/${encodeURIComponent(kase.guid)}?field=${encodeURIComponent(field)}`
+        : `/files/${encodeURIComponent(fileName)}`
+      const res = await fetchFileBlob(path)
+      if (!res.ok) throw new Error(`Download failed (${res.status})`)
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      flash(err instanceof Error ? err.message : `${label} download failed`, false)
+    }
+  }
+
+  // Scalar-column open (PDFs, zips, attachments) — ?field= path.
+  const openScalarBlob = async (
+    fileName: string | null,
+    field: string,
+  ): Promise<string | null> => {
+    if (!fileName || !kase) return null
+    const res = await fetchFileBlob(
+      `/files/${encodeURIComponent(kase.guid)}?field=${encodeURIComponent(field)}`,
+    )
+    if (!res.ok) return null
+    const blob = await res.blob()
+    return URL.createObjectURL(blob)
+  }
+
+  // Row-backed open (images/xrays/pdfs) — by row guid.
+  const openRowBlob = async (rowGuid: string): Promise<string | null> => {
+    const res = await fetchFileBlob(`/files/${encodeURIComponent(rowGuid)}`)
+    if (!res.ok) return null
+    const blob = await res.blob()
+    return URL.createObjectURL(blob)
+  }
+
+  const [imgUrls, setImgUrls] = useState<Record<string, string>>({})
+  useEffect(() => {
+    // Build object URLs for images/xrays on load; revoke on unmount.
+    let cancelled = false
+    const urls: Record<string, string> = {}
+    const all = [...(kase?.images ?? []), ...(kase?.xrays ?? [])]
+    void Promise.all(
+      all.map(async (img) => {
+        const u = await openRowBlob(img.guid)
+        if (u && !cancelled) urls[img.guid] = u
+      }),
+    ).then(() => {
+      if (!cancelled) setImgUrls(urls)
+    })
+    return () => {
+      cancelled = true
+      Object.values(urls).forEach((u) => URL.revokeObjectURL(u))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kase?.images, kase?.xrays])
+
+  if (loading) {
+    return (
+      <div className="text-center py-16">
+        <div className="text-[--olive-primary] text-sm animate-pulse">Loading case...</div>
+      </div>
+    )
+  }
+  if (!kase) {
+    return (
+      <div className="text-center py-16">
+        <p className="text-red-400">Case not found</p>
+        <Link to="/cases" className="btn btn-ghost btn-sm mt-4">
+          Back to cases
+        </Link>
+      </div>
+    )
+  }
+
+  const canAssign = has('patient-cases-case-assign-to')
+  const assignedLabel = kase.planner?.full_name ?? kase.planner?.username ?? null
 
   return (
-    <div className="space-y-6">
-      <Link to="/dashboard" className="btn btn-ghost btn-sm inline-flex items-center gap-1 text-[--fg-muted] hover:text-[--charcoal] transition-colors">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6"/></svg>
+    <div className="space-y-6" data-testid="case-detail">
+      <Link
+        to="/cases"
+        className="btn btn-ghost btn-sm inline-flex items-center gap-1 text-[--fg-muted] hover:text-[--charcoal] transition-colors"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
         Back
       </Link>
 
-      {error && <div className="alert alert-error">{error}</div>}
-      {success && <div className="alert alert-success">{success}</div>}
+      {error && <div className="alert alert-error" data-testid="case-detail-error">{error}</div>}
+      {success && <div className="alert alert-success" data-testid="case-detail-success">{success}</div>}
 
-      {/* Case header */}
-      <div className="modal">
+      {/* ── Countdown strip + top-line sentence + action buttons ── */}
+      <div className="card" data-testid="case-topline">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3 mb-2">
-              <h1 className="text-2xl font-bold text-[--charcoal]">{caseData.caseName}</h1>
-              <span className={`badge ${statusColors[caseData.status] || ''}`}>
-                {caseData.status.replace('_', ' ')}
-              </span>
-            </div>
-            {caseData.description && <p className="text-[--fg-muted] text-sm mt-2">{caseData.description}</p>}
+          <div className="min-w-0">
+            {countdown != null && (
+              <div className="text-sm-mono text-[--fg-muted] tracking-widest mb-2" data-testid="countdown">
+                Time left {countdown}
+              </div>
+            )}
+            <h1 className="text-xl font-bold text-[--charcoal] mb-1">{kase.name || '—'}</h1>
+            <p className="text-sm text-[--fg-muted]" data-testid="topline-sentence">
+              {topLine}
+            </p>
+            <p className="text-xs-mono text-[--fg-muted] mt-1">
+              Status: <span className="badge">{MAP_B[kase.status] || 'Unknown'}</span>
+            </p>
           </div>
-          {isAdmin && (
-            <select
-              value={caseData.status}
-              onChange={(e) => id && casesApi.update(id, { status: e.target.value }).then(loadCase)}
-              className="input"
-            >
-              <option value="pending">Pending</option>
-              <option value="in_progress">In Progress</option>
-              <option value="review">Review</option>
-              <option value="completed">Completed</option>
-            </select>
-          )}
+          <div className="flex flex-wrap gap-2 shrink-0">
+            {kase.treatment_plan_pdf && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() =>
+                  void openScalarBlob(kase.treatment_plan_pdf, 'treatment_plan_pdf').then(
+                    (u) => u && window.open(u, '_blank'),
+                  )
+                }
+              >
+                View PDF
+              </button>
+            )}
+            {(kase.images.length > 0 || kase.xrays.length > 0) && (
+              <a href="#patient-images" className="btn btn-ghost btn-sm">
+                View images
+              </a>
+            )}
+            <Link to={`/cases`} className="btn btn-ghost btn-sm">
+              All plans
+            </Link>
+            {/* Gate matches the destination route (D10 case-plans-detail). No case-plans-create slug exists. */}
+            {has('case-plans-detail') && (
+              <Link to={`/case-detail/plan/${kase.guid}`} className="btn btn-primary btn-sm">
+                Create Plan
+              </Link>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Info + Files tabs */}
-      <div className="grid-main">
-        {/* Left: Info panel */}
-        <div className="space-y-4">
-          <div className="card">
-            <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-4">CASE DETAILS</h3>
-            <div className="space-y-3">
-              <InfoRow label="Patient" value={caseData.patientName || '—'} />
-              <InfoRow label="Age" value={caseData.patientAge ? `${caseData.patientAge}y` : '—'} />
-              <InfoRow label="Created by" value={caseData.createdByUser?.name || '—'} />
-              <InfoRow label="Created" value={new Date(caseData.createdAt).toLocaleString()} />
-              <InfoRow label="Updated" value={new Date(caseData.updatedAt).toLocaleString()} />
-              {caseData.patientNotes && <InfoRow label="Patient Notes" value={caseData.patientNotes} />}
-              {isAdmin && caseData.notes && <InfoRow label="Internal Notes" value={caseData.notes} />}
+      {/* ── Assign widget (top-sticky) ── */}
+      {canAssign && (
+        <div className="card sticky top-4 z-10" data-testid="assign-widget">
+          <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-3">
+            {assignedLabel ? `This case is assigned to ${assignedLabel}` : 'Assign Case to Planner'}
+          </h3>
+          <form onSubmit={handleAssign} className="flex flex-col sm:flex-row gap-3 items-end">
+            <div className="flex-1 w-full">
+              <label className="label" htmlFor="select-planner">
+                Select Planner
+              </label>
+              <select
+                id="select-planner"
+                className="input"
+                value={selectedPlanner}
+                onChange={(e) => setSelectedPlanner(e.target.value)}
+                data-testid="select-planner"
+              >
+                <option value="">Select planner</option>
+                {planners.map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.full_name || p.username}
+                  </option>
+                ))}
+              </select>
             </div>
-          </div>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={!selectedPlanner || assigning}
+              data-testid="assign-now"
+            >
+              {assigning ? 'Assigning...' : 'Assign now'}
+            </button>
+          </form>
+        </div>
+      )}
 
-          {/* Upload form */}
-          <div className="card">
-            <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-4">UPLOAD FILE</h3>
-            <form onSubmit={handleFileUpload} className="space-y-3">
+      {/* ── Status area — Form A vs Form B ── */}
+      {isFormBViewer ? (
+        <div className="card" data-testid="form-b">
+          <div className="mb-4">
+            <span className="text-sm-mono text-[--fg-muted] tracking-widest">Case Status : </span>
+            <span className="badge">{MAP_B[kase.status] || 'Unknown'}</span>
+          </div>
+          <form onSubmit={handleFormB} className="space-y-3">
+            <div>
+              <label className="label">Status</label>
+              <select
+                className="input"
+                value={formBTo}
+                onChange={(e) => setFormBTo(e.target.value)}
+                data-testid="form-b-status"
+              >
+                <option value="">Select</option>
+                {formBSelectOptions.map((o) => (
+                  <option key={o.to} value={String(o.to)}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {formBTo && (
+              <>
+                <div>
+                  <label className="label">Comments (optional)</label>
+                  <textarea
+                    className="input"
+                    rows={2}
+                    value={formBComments}
+                    onChange={(e) => setFormBComments(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="label">File (stl_file_by_post_processing)</label>
+                  <input
+                    type="file"
+                    className="w-full text-xs text-[--fg-muted]"
+                    onChange={(e) => setFormBFile(e.target.files?.[0] ?? null)}
+                    data-testid="form-b-file"
+                  />
+                </div>
+                <div>
+                  <label className="label">Or WeTransfer link</label>
+                  <input
+                    type="url"
+                    className="input"
+                    placeholder="https://we.tl/..."
+                    value={formBLink}
+                    onChange={(e) => setFormBLink(e.target.value)}
+                    data-testid="form-b-link"
+                  />
+                </div>
+              </>
+            )}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={!formBTo || submitting}
+              data-testid="form-b-submit"
+            >
+              {submitting ? 'Submitting...' : 'Submit'}
+            </button>
+          </form>
+        </div>
+      ) : (
+        <div className="card" data-testid="form-a">
+          <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-3">Update Case Status</h3>
+          {kase.status === 2 && !assignedLabel ? (
+            <div className="message-div text-sm text-[--fg-muted]" data-testid="unassigned-msg">
+              Case is not assigned yet to any planner
+            </div>
+          ) : (
+            <form onSubmit={handleFormA} className="space-y-3">
               <div>
-                <label className="label">File type</label>
-                <select value={uploadType} onChange={(e) => setUploadType(e.target.value)} className="input">
-                  <option value="scan">3D Scan (STL/PLY/OBJ)</option>
-                  <option value="photo">Photo/Image</option>
-                  <option value="design">3D Design (Result)</option>
-                  <option value="document">Document</option>
-                  <option value="other">Other</option>
+                <label className="label">Status</label>
+                <select
+                  className="input"
+                  value={statusTo}
+                  onChange={(e) => setStatusTo(e.target.value)}
+                  data-testid="form-a-status"
+                >
+                  <option value="">Select</option>
+                  {formAOptions.map((o) => (
+                    <option key={o.to} value={String(o.to)}>
+                      {o.label}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
-                <label className="label">File *</label>
-                <input type="file" onChange={(e) => setUploadFile(e.target.files?.[0] || null)} className="w-full text-xs text-[--fg-muted]" accept="*/*" />
+                <label className="label">Comments (optional)</label>
+                <textarea
+                  className="input"
+                  rows={2}
+                  value={comments}
+                  onChange={(e) => setComments(e.target.value)}
+                />
               </div>
-              <div>
-                <label className="label">Description (optional)</label>
-                <input value={uploadDesc} onChange={(e) => setUploadDesc(e.target.value)} className="input" placeholder="Note about this file..." />
-              </div>
-              <button type="submit" disabled={!uploadFile || uploading} className="btn btn-primary w-full">
-                {uploading ? 'Uploading...' : 'Upload File'}
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={!statusTo || submitting}
+                data-testid="form-a-submit"
+              >
+                {submitting ? 'Submitting...' : 'Submit'}
               </button>
             </form>
+          )}
+        </div>
+      )}
+
+      <div className="grid-main">
+        <div className="space-y-4">
+          {/* ── Patient info ── */}
+          <div className="card">
+            <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-4">Patient info</h3>
+            <div className="space-y-2">
+              <InfoRow label="Name" value={kase.name || '—'} />
+              <InfoRow label="Email" value={kase.email || '—'} />
+              <InfoRow label="Phone" value={kase.phone || '—'} />
+              <InfoRow label="Age" value={kase.age != null ? String(kase.age) : '—'} />
+              <InfoRow label="Gender" value={kase.gender || '—'} />
+              <InfoRow label="Location" value={kase.patient_location || '—'} />
+              <InfoRow label="Case ID" value={kase.case_id || '—'} />
+              <InfoRow label="Case type" value={kase.case_type || '—'} />
+              <InfoRow label="Created" value={kase.created_at ? fmtKarachi(kase.created_at) : '—'} />
+              <InfoRow label="Updated" value={kase.updated_at ? fmtKarachi(kase.updated_at) : '—'} />
+              <InfoRow
+                label="Created by"
+                value={kase.created_user?.full_name || kase.created_user?.username || '—'}
+              />
+            </div>
+          </div>
+
+          {/* ── Chief complaint ── */}
+          <div className="card">
+            <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-3">Chief complaint</h3>
+            <p className="text-sm text-[--charcoal] whitespace-pre-wrap">
+              {kase.chief_complaint || '—'}
+            </p>
+            {(kase.chief_complaint_image || kase.chief_complaint_pdf || kase.chief_complaint_zip) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {kase.chief_complaint_image && (
+                  <AttachmentChip
+                    name="Image"
+                    file={kase.chief_complaint_image}
+                    field="chief_complaint_image"
+                    onOpen={openScalarBlob}
+                  />
+                )}
+                {kase.chief_complaint_pdf && (
+                  <AttachmentChip
+                    name="PDF"
+                    file={kase.chief_complaint_pdf}
+                    field="chief_complaint_pdf"
+                    onOpen={openScalarBlob}
+                  />
+                )}
+                {kase.chief_complaint_zip && (
+                  <AttachmentChip
+                    name="ZIP"
+                    file={kase.chief_complaint_zip}
+                    field="chief_complaint_zip"
+                    onOpen={openScalarBlob}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* ── Treatment plan ── */}
+          <div className="card">
+            <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-3">Treatment Plan</h3>
+            <p className="text-sm text-[--charcoal] whitespace-pre-wrap">{kase.treatment_plan || '—'}</p>
+            {(kase.treatment_plan_image || kase.treatment_plan_pdf || kase.treatment_plan_zip) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {kase.treatment_plan_image && (
+                  <AttachmentChip
+                    name="Image"
+                    file={kase.treatment_plan_image}
+                    field="treatment_plan_image"
+                    onOpen={openScalarBlob}
+                  />
+                )}
+                {kase.treatment_plan_pdf && (
+                  <AttachmentChip
+                    name="PDF"
+                    file={kase.treatment_plan_pdf}
+                    field="treatment_plan_pdf"
+                    onOpen={openScalarBlob}
+                  />
+                )}
+                {kase.treatment_plan_zip && (
+                  <AttachmentChip
+                    name="ZIP"
+                    file={kase.treatment_plan_zip}
+                    field="treatment_plan_zip"
+                    onOpen={openScalarBlob}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* ── Patient images gallery ── */}
+          <div className="card" id="patient-images">
+            <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-3">Patient Images</h3>
+            {kase.images.length === 0 ? (
+              <p className="text-[--fg-muted] text-sm">No images</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {kase.images.map((img) => {
+                  const url = imgUrls[img.guid]
+                  return (
+                    <button
+                      key={img.id}
+                      type="button"
+                      className="rounded-lg overflow-hidden border border-[--border-light] hover:opacity-90"
+                      onClick={() => url && setLightbox(url)}
+                    >
+                      {url ? (
+                        <img src={url} alt={img.file_name} className="w-full h-28 object-cover" />
+                      ) : (
+                        <div className="h-28 bg-[--bg-sage] flex items-center justify-center text-xs text-[--fg-muted]">
+                          Loading...
+                        </div>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* ── X-Ray files ── */}
+          <div className="card">
+            <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-3">X-Ray Files</h3>
+            {kase.xrays.length === 0 ? (
+              <p className="text-[--fg-muted] text-sm">No x-rays</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {kase.xrays.map((img) => {
+                  const url = imgUrls[img.guid]
+                  return (
+                    <button
+                      key={img.id}
+                      type="button"
+                      className="rounded-lg overflow-hidden border border-[--border-light] hover:opacity-90"
+                      onClick={() => url && setLightbox(url)}
+                    >
+                      {url ? (
+                        <img src={url} alt={img.file_name} className="w-full h-28 object-cover" />
+                      ) : (
+                        <div className="h-28 bg-[--bg-sage] flex items-center justify-center text-xs text-[--fg-muted]">
+                          Loading...
+                        </div>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* ── Stl Files Storage Reference ── */}
+          <div className="card">
+            <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-3">
+              Stl Files Storage Reference
+            </h3>
+            <select className="input" value={kase.stl_files_storage_location ?? ''} disabled>
+              <option value="">Select</option>
+              {STL_LOCATIONS.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+            {(kase.stl_file_by_post_processing_we_transfer_link ||
+              kase.stl_file_by_post_processing ||
+              kase.container_file_by_post_processing) && (
+              <div className="mt-3 space-y-1 text-xs text-[--fg-muted]">
+                {kase.stl_file_by_post_processing_we_transfer_link && (
+                  <p>
+                    WeTransfer:{' '}
+                    <a
+                      href={kase.stl_file_by_post_processing_we_transfer_link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[--olive-primary] hover:underline"
+                    >
+                      {kase.stl_file_by_post_processing_we_transfer_link}
+                    </a>
+                  </p>
+                )}
+                {kase.stl_file_by_post_processing && (
+                  <p>STL (post-processing): {kase.stl_file_by_post_processing}</p>
+                )}
+                {kase.container_file_by_post_processing && (
+                  <p>Container (post-processing): {kase.container_file_by_post_processing}</p>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Right: Files tab */}
-        <div>
-          <div className="tabs mb-4">
-            {(['info', 'uploads', 'results'] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`tab ${activeTab === tab ? 'tab-active' : ''}`}
-              >
-                {tab}
-              </button>
-            ))}
+        {/* ── Right column: STL tiles + Case history ── */}
+        <div className="space-y-4">
+          {/* STL tiles — verbatim titles (sic BIte). Tile-4 gate uses file3 field (parity bug). */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="stl-tiles">
+            <StlTile
+              title="Stl Upper File"
+              file={kase.stl_upper_file}
+              field="stl_upper_file"
+              downloadLabel={`Download upper stl for case ${kase.name ?? ''}`}
+              onDownload={downloadStl}
+              onPreview={openStlPreview}
+            />
+            <StlTile
+              title="Stl Lower File"
+              file={kase.stl_lower_file}
+              field="stl_lower_file"
+              downloadLabel={`Download lower stl for case ${kase.name ?? ''}`}
+              onDownload={downloadStl}
+              onPreview={openStlPreview}
+            />
+            <StlTile
+              title="Stl BIte Scan File"
+              file={kase.stl_byte_scan_file}
+              field="stl_bite_scan_file"
+              downloadLabel={`Download bite scan stl for case ${kase.name ?? ''}`}
+              onDownload={downloadStl}
+              onPreview={openStlPreview}
+            />
+            {/* Parity bug (§7): tile 4 gate checks stl_byte_scan_file, not file2. */}
+            <StlTile
+              title="Stl BIte Scan File 2"
+              file={kase.stl_byte_scan_file2}
+              field="stl_bite_scan_file2"
+              gateOn={kase.stl_byte_scan_file}
+              downloadLabel={`Download bite scan stl for case ${kase.name ?? ''}`}
+              onDownload={downloadStl}
+              onPreview={openStlPreview}
+            />
           </div>
 
-          {activeTab === 'info' && (
-            <div className="card">
-              <h3 className="text-[--charcoal] text-sm font-bold mb-3">Case Information</h3>
-              <p className="text-[--fg-muted] text-sm">{caseData.description || 'No description provided.'}</p>
-              {caseData.patientNotes && (
-                <div className="mt-4 pt-4 border-t border-[--border-light]">
-                  <h4 className="text-xs-mono text-[--fg-muted] tracking-widest mb-2">PATIENT NOTES</h4>
-                  <p className="text-sm text-[--charcoal]">{caseData.patientNotes}</p>
-                </div>
-              )}
-              {isAdmin && caseData.notes && (
-                <div className="mt-4 pt-4 border-t border-[--border-light]">
-                  <h4 className="text-xs-mono text-[--fg-muted] tracking-widest mb-2">INTERNAL NOTES</h4>
-                  <p className="text-sm text-[--charcoal]">{caseData.notes}</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {(activeTab === 'uploads' || activeTab === 'results') && (
-            <div className="card">
-              <h3 className="text-[--charcoal] text-sm font-bold mb-3">
-                {activeTab === 'uploads' ? 'Uploaded Files (Scans & Photos)' : 'Design Results'}
-              </h3>
-              {filteredFiles.length === 0 ? (
-                <p className="text-[--fg-muted] text-sm text-center py-8">No {activeTab} yet</p>
-              ) : (
-                <div className="space-y-2">
-                  {filteredFiles.map((f) => (
-                    <div key={f.id} className="flex items-center gap-3 p-3 bg-[--bg-sage]/50 rounded-lg">
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${f.fileType === 'design' ? 'bg-[--olive-primary]/20 text-[--olive-primary]' : f.fileType === 'photo' ? 'bg-[--color-success]/20 text-[--color-success]' : 'bg-[--olive-primary]/20 text-[--olive-primary]'}`}>
-                        {f.fileType === 'design' ? (
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-                        ) : f.fileType === 'photo' ? (
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-                        ) : (
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[--charcoal] text-sm font-medium truncate">{f.fileName}</p>
-                        <p className="text-[--fg-muted] text-xs">{(f.fileSize / 1024).toFixed(1)} KB · {new Date(f.createdAt).toLocaleDateString()} · by {f.uploadedByUser?.name || 'Unknown'}</p>
-                        {f.description && <p className="text-[--fg-muted] text-xs mt-1 truncate">{f.description}</p>}
-                      </div>
-                      <a href={`/api/files/${f.id}/download`} download className="text-xs text-[--olive-primary] hover:underline">Download</a>
-                    </div>
+          {/* Case history header — trailing space before role name (sic). */}
+          <div className="card">
+            <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-4" data-testid="case-history-header">
+              Case history {viewerRole ?? ''}
+            </h3>
+            {kase.case_status_users.length === 0 ? (
+              <p className="text-[--fg-muted] text-sm">No history yet</p>
+            ) : (
+              <div className="space-y-3" data-testid="case-history">
+                {kase.case_status_users
+                  .slice()
+                  .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                  .map((row) => (
+                    <HistoryCard key={row.id} row={row} branch={branch} kase={kase} />
                   ))}
-                </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Lightbox */}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setLightbox(null)}
+        >
+          <img src={lightbox} alt="preview" className="max-h-full max-w-full object-contain" />
+        </div>
+      )}
+
+      {/* STL 3D viewer (additive — parses the mesh client-side on demand). */}
+      {stlPreview && (
+        <StlViewer
+          path={stlPreview.path}
+          fileName={stlPreview.name}
+          onClose={() => setStlPreview(null)}
+        />
+      )}
     </div>
   )
 }
 
+// ---------------------------------------------------------------------------
+// Sub-components
+// ---------------------------------------------------------------------------
+
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between">
-      <span className="text-xs-mono text-[--fg-muted]">{label.toUpperCase()}</span>
-      <span className="text-sm text-[--charcoal] text-right">{value}</span>
+    <div className="flex justify-between gap-4">
+      <span className="text-xs-mono text-[--fg-muted] shrink-0">{label}</span>
+      <span className="text-sm text-[--charcoal] text-right break-words">{value}</span>
+    </div>
+  )
+}
+
+function AttachmentChip({
+  name,
+  file,
+  field,
+  onOpen,
+}: {
+  name: string
+  file: string
+  field: string
+  onOpen: (f: string, field: string) => Promise<string | null>
+}) {
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm text-xs"
+      onClick={() => void onOpen(file, field).then((u) => u && window.open(u, '_blank'))}
+    >
+      {name}
+    </button>
+  )
+}
+
+function StlTile({
+  title,
+  file,
+  field,
+  gateOn,
+  downloadLabel,
+  onDownload,
+  onPreview,
+}: {
+  title: string
+  file: string | null
+  field: string
+  gateOn?: string | null
+  downloadLabel: string
+  onDownload: (file: string, label: string, field?: string) => void | Promise<void>
+  onPreview: (file: string, field: string) => void
+}) {
+  // When gateOn is provided, download visibility uses gateOn (tile-4 parity bug).
+  const visibleFile = gateOn !== undefined ? gateOn : file
+  return (
+    <div className="card" data-testid={`stl-tile-${title}`}>
+      <h4 className="text-xs-mono text-[--fg-muted] tracking-widest mb-2">{title}</h4>
+      {file ? (
+        <div className="space-y-2">
+          <p className="text-sm text-[--charcoal] break-all">{file}</p>
+          {visibleFile && (
+            <div className="flex flex-wrap gap-2">
+              {/* Additive 3D preview (original Sic has no viewer). */}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm text-xs"
+                onClick={() => onPreview(file, field)}
+                data-testid={`stl-view-${title}`}
+              >
+                View 3D
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm text-xs"
+                onClick={() => void onDownload(file, downloadLabel, field)}
+              >
+                {downloadLabel}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="text-[--fg-muted] text-sm">—</p>
+      )}
+    </div>
+  )
+}
+
+function HistoryCard({
+  row,
+  branch,
+  kase,
+}: {
+  row: CaseStatusUserRow
+  branch: 'A' | 'B'
+  kase: CaseDetail
+}) {
+  const st = row.case_status
+  const visible = branch === 'A' ? BRANCH_A_VISIBLE.has(st) : BRANCH_B_VISIBLE.has(st)
+  if (!visible) return null
+
+  const sentence = historySentence(row, branch, kase)
+  // Branch A gates icon + header + profile img for 2,6,3 — only textt line.
+  const gatedChrome = branch === 'A' && BRANCH_A_GATED.has(st)
+  const sep = historySep(branch, st)
+  const ud = row.user_detail
+  const dateStr = st === 1 ? '' : fmtKarachi(row.created_at)
+  const title = historyTitle(st, branch)
+  const comments = row.cases_status_users_comments ?? []
+
+  return (
+    <div
+      className="border border-[--border-light] rounded-lg p-4 bg-[--bg-sage]/30"
+      data-testid={`history-row-${st}`}
+      data-status={st}
+    >
+      {!gatedChrome && (
+        <div className="flex items-start justify-between gap-3 mb-2">
+          <div className="flex items-center gap-2 min-w-0">
+            {/* Simple avatar circle (Branch B falls back when no pic; A does not). */}
+            {ud?.profile_pic || branch === 'B' ? (
+              <div className="w-8 h-8 rounded-full bg-[--olive-primary]/20 flex items-center justify-center text-xs text-[--olive-primary] shrink-0">
+                {(ud?.first_name ?? '?').charAt(0).toUpperCase()}
+              </div>
+            ) : null}
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-[--charcoal]">{title}</div>
+              <div className="text-xs text-[--fg-muted] truncate">
+                Name: {ud?.first_name ?? ''} {ud?.last_name ?? ''}
+              </div>
+              <div className="text-xs text-[--fg-muted] truncate">
+                Role: {roleDisplayName(ud?.role_name)}
+              </div>
+            </div>
+          </div>
+          {dateStr && (
+            <div className="text-xs text-[--fg-muted] shrink-0 text-right">
+              {dateStr}
+              {sep && <span className="ml-1">{sep.trim()}</span>}
+            </div>
+          )}
+        </div>
+      )}
+      {/* textt sentence — always rendered (even when chrome is gated). */}
+      <p className="text-sm text-[--charcoal] whitespace-pre-wrap" data-testid="history-sentence">
+        {sentence}
+      </p>
+      {comments.length > 0 && (
+        <div className="mt-3 space-y-2 border-t border-[--border-light] pt-2">
+          {comments.map((c) => (
+            <div key={c.id} className="text-xs text-[--fg-muted]">
+              <span className="block text-[--olive-primary]">{fmtKarachi(c.created_at)}</span>
+              {/* Sanitized — plain text only (never dangerouslySetInnerHTML). */}
+              <span className="text-[--charcoal]">{c.body}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
