@@ -10,7 +10,7 @@
 
 - **API base:** `/api` (Vite proxy → `:4000` in dev, nginx in prod).
 - **Auth:** bearer token in `localStorage.token` → header `Authorization: Bearer <t>`. 401 → clear token, redirect `/login`.
-- **Envelope:** every response `{ message, data, status }`. Lists = Laravel paginator: render `data` rows + footer `Rows per page: 5/10/20` + `first–last of total` + prev/next using `prev_page_url`/`next_page_url`.
+- **Envelope:** every response `{ message, data, status }`. Lists = Laravel paginator: render `data` rows first, then the pagination footer **BELOW the table** (user decision 2026-10-18): `Rows per page: 5/10/20/50/100` + page/range info + prev/next using `prev_page_url`/`next_page_url`. All action buttons use the real `.btn` classes (`.btn-primary` submit/create, `.btn-secondary` back/cancel, `.btn-ghost` light actions, `.btn-danger` delete, `.btn-sm` row size) — the legacy `.button`/`.button-icon` classes have no CSS and must not be used.
 - **Writes:** POST only (FormData for multipart, JSON otherwise). No PUT/PATCH.
 - **IDs in URLs:** `guid` (`/case-detail/:guid`).
 - **Status module** (`src/status/index.ts`) exports: `STATUS_LABELS` (canonical), `MAP_T`, `MAP_F_A`, `MAP_F_B`, `MAP_B` (badge `oB`), `MAP_TILE`, `TRANSITIONS` (mirror of blueprint §7.3 guards for UX), `canTransition(current, to, perms, user)`. **Never invent a status label outside these maps.**
@@ -79,7 +79,9 @@ Single `LoginPage` (deviation D2): username/email + password → `POST /login` �
 
 ## 6. Cases list (`/cases/:casestatus?`)
 
-**Toolbar (top):** search inputs `Search case by case id`, `Search  by patien name` *(sic, double space)*, `Search clinic name`; selects — case type (`Select case type` / `(3-3)` / `(5-5)` / `Full arch correction`), status (**Map F-A**, 17 options); date-from/to; **Filter** button → `GET /patient_cases?paginate=yes&current_page=N&…` with params `status, patient_name, clinic_name, date_from, date_to, case_type, case_completed, is_prority_cases` *(sic)*, `is_modification_cases`.
+**Toolbar (top):** search inputs `Search case by case id`, `Search  by patien name` *(sic, double space)*, `Search clinic name`; selects — case type (`Select case type` / `Upper only` / `Lower only` / `(3-3)` / `(5-5)` / `Full arch correction` — options extended 2026-10-20, same list as the §9 form), status (**Map F-A**, 17 options); date-from/to; **Filter** button → `GET /patient_cases?paginate=yes&current_page=N&…` with params `status, patient_name, clinic_name, date_from, date_to, case_type, case_completed, is_prority_cases` *(sic)*, `is_modification_cases`.
+
+**Sticky filter block (2026-10-20):** quick-filter row + toolbar live in one `sticky top-14 lg:top-0 z-10 bg-white` wrapper (mobile: below the `h-14 z-20` top bar; desktop: `top-0`), so search/filters stay visible while the table scrolls (`pb-3` keeps the last row clear).
 
 **Quick-filter buttons** (exact param presets, verified in bundle @2889240–2890028; each clears all other filter inputs first):
 
@@ -95,11 +97,13 @@ Single `LoginPage` (deviation D2): username/email + password → `POST /login` �
 
 **Table columns (bundle-verified @2882772, 11 in order):** `Case Id` · `Case Status` (**Map B** `oB[e.status] || "Unknown"` — the `/cases` table uses Map B with Unknown fallback, **not** Map T) · `Remaining Time` (**new column** — client-side countdown: target = `moment(start_date_time).tz("Asia/Karachi").add(parseInt(expected_time), "hours")` diff vs `moment().tz("Asia/Karachi")`, clamped ≥0, live 1s tick, format `Xh Ym Zs`; color class by `remainingTimeMs`: `<=288e5` (8h) → `red-time`, `<=576e5` (16h) → `yellow-time`, else `green-time`) · `Case Category` (`case_category + " : " + case_category_type`) · `Patient Name` · `Patient Email` · `Gender` · `Case Created` (tz `Asia/Karachi`, `ddd, MMM DD YYYY : HH:mm:ss`) · `Clinic` (`created_user.username`, or literal `"null"` string when absent) · `Planner` (`first_name last_name`, or literal `"null"`) · `Action` → row links `/case-detail/:guid`, `/update-case/:guid`.
 
+**Row navigation (2026-10-20):** the `Case Id` cell is itself a link to `/case-detail/:guid`, and the **whole row is clickable** to the same target (guard: clicks landing on `a/button/select/input/label` keep their own behavior — no double navigation); rows carry `cursor-pointer`.
+
 ---
 
 ## 7. Case detail (`/case-detail/:id`) ★ most complex screen
 
-**Section order (recon §3.3, exact):** countdown strip (`Time left HH:MM:SS` — **formula (bundle @2828885):** target = `new Date(start_date_time).getTime() + 3600 * parseInt(expected_time) * 1000`, i.e. **`expected_time` is in HOURS** (not minutes); browser-local clock, 1s interval, `max(0)` clamp, padStart(2) on each HH/MM/SS segment; **no color thresholds on this strip** — the ≤8h red / ≤16h yellow classes belong to the `/cases` **list** `Remaining Time` column only) + `Case is created by <created_user.username>` + `View PDF` / `View images` / `All plans` / `Create Plan` buttons · `Assign Case to Planner` (select from `GET /user/treatment-planners?caseUid=…`, submit `POST /patient_cases/case_assign_to`; show `Case is not assigned yet to any planner` when unassigned and role ∉ {client, sub_client}) · Patient info · Chief complaint · Treatment Plan · Patient Images (gallery) · X-Ray Files · Stl Files Storage Reference (select: 3Shape, Medit, Itero, CsConnect, Opera, Dexis, Dscore, Owandy, AlliedStar, Shining) · Stl Upper File · Stl Lower File · Stl BIte Scan File *(sic)* · Stl BIte Scan File 2 · **Case history** timeline.
+**Section order (recon §3.3, exact):** countdown strip (`Time left HH:MM:SS` — **formula (bundle @2828885):** target = `new Date(start_date_time).getTime() + 3600 * parseInt(expected_time) * 1000`, i.e. **`expected_time` is in HOURS** (not minutes); browser-local clock, 1s interval, `max(0)` clamp, padStart(2) on each HH/MM/SS segment; **no color thresholds on this strip** — the ≤8h red / ≤16h yellow classes belong to the `/cases` **list** `Remaining Time` column only) + **dynamic top-line status sentence** (statuses 1–15, full chain table below — status 1 renders `Case is created by <created_user.username>`, other statuses differ; 16–19 → `""`) + `View PDF` / `View images` / `All plans` / `Create Plan` buttons · **assign widget** (perm `patient-cases-case-assign-to`; full verbatim spec in the STL/assign paragraph below — unassigned status form shows `Case is not assigned yet to any planner`) · Patient info · Chief complaint · Treatment Plan · Patient Images (gallery) · X-Ray Files · Stl Files Storage Reference (select: 3Shape, Medit, Itero, CsConnect, Opera, Dexis, Dscore, Owandy, AlliedStar, Shining) · Stl Upper File · Stl Lower File · Stl BIte Scan File *(sic)* · Stl BIte Scan File 2 · **Case history** timeline.
 
 **Status area — branch rule (blueprint §7.3, live-verified):**
 
@@ -115,7 +119,63 @@ else
 
 **Form B** (same endpoint): fields `p_case_id`, `user_id` (always client `q`), `case_status` ∈ {11, 12}, optional `comments`, plus file `stl_file_by_post_processing` **or** link `stl_file_by_post_processing_we_transfer_link`. Options: `Ready Stl Files` (perm `upload-stl-file`, status ∈ {9,13}), `Ready Container Files` (perm `upload-container-file`, status ∈ {10,14}); empty select when guards fail.
 
-**History timeline:** each `case_status_users[]` row → `MAP_B`-ish label (`oB[case_status]`) + `user_detail` Name/Role + `created_at` + **hardcoded per-status suffix** from blueprint §7.4 short labels (“Plan Approved”, “Submitted case for ortho check”, “Case is assigned to <planner>”, …) + `.map()` of `cases_status_users_comments[]` (render comment body; sanitize HTML — **do not** use raw `dangerouslySetInnerHTML` without sanitization; the original did, we don't).
+**Top-line status sentence** (casedetail_component @6600–10567, verbatim ternary on `U.status`; statuses **1–15 only**, 16–19 → `""`; sentence-only — **no date, no comments**; sentence text comes **before** the span for statuses 1–3, after the span for 4–15):
+
+| st | span actor field | verbatim sentence |
+|----|------------------|-------------------|
+| 1 | `created_user.username` | `"Case is created by "` before span |
+| 2 | `planner.full_name` | `"Case is assigned to "` before span |
+| 3 | `qa.username` | `"Case is assigned to "` before span + `" for QC "` after (trailing space) |
+| 4 | `planner.full_name` | `" Holds case"` |
+| 5 | `created_user.username` | `" Updated the case"` |
+| 6 | `qa.username` | `" Rejected the case"` |
+| 7 | `qa.username` | `" Submitted case for ortho check"` |
+| 8 | `created_user.username` | `" Asked modifications"` |
+| 9 | `created_user.username` | `" Required stl files"` |
+| 10 | `created_user.username` | `" Required container files"` |
+| 11 | `post_processing.username` | `" uploaded stl files"` |
+| 12 | `post_processing.username` | `" uploaded container files"` |
+| 13 | `created_user.username` | `" Need stl files modifications"` |
+| 14 | `created_user.username` | `" Need container files modifications"` |
+| 15 | `created_user.username` | `" Marked case as completed"` ← history/status-form 15 say `Approve Plan` / `Plan Approved` — the three chains disagree on 15 (see §8 history-detail chains) |
+
+**History timeline — branch rule + per-branch chains** (casedetail_component @23700–54450): every `case_status_users[]` row renders a `single-case` card; the chain picked depends on the **viewer's** `he.role_name`:
+
+- **Branch A — viewer is `client` or `sub_client`** (gate `he.role_name==="client"||"sub_client"`): statuses **1,4,5,7,8,9,10,11,12,13,14,15,18**; statuses **2,6,3 and everything else → `""`**. The card's icon + `header` div + profile img are **also** gated off when status ∈ {2,6,3} — for those three statuses only the `textt` line inside `profile` renders.
+- **Branch B — all other viewers**: full chain **1–15 + 18** (16/17/19 → `""`); icon + header **always** rendered.
+
+Card chrome (both branches): `header.tit` = `oB[case_status]` (Map B, Unknown fallback); `sub_header` = `Name: <user_detail.first_name> <user_detail.last_name>` / `Role: <ve(user_detail.role_name)>`; header `date` = `moment(created_at).tz(te).format("ddd, MMM DD YYYY")` + separator + `format("HH:mm:ss")`. Profile row: `user_detail.profile_pic` image (**Branch B falls back to imported default-avatar `Hw` when no pic**; Branch A has no fallback); then the `textt` sentence.
+
+Per-status history suffix, actor, and date separator (`" :  "` = two spaces, `" : "` = one — branches disagree at 5 and 9):
+
+| st | actor (history reads case-level briefs; A1 uses `e.user_detail`) | suffix sentence | A sep | B sep | notes |
+|----|------------------------------------------------------------------|-----------------|-------|-------|-------|
+| 1 | `user_detail.first_name + " " + last_name + " "` (trailing space) | `" Case is created by "` before span | — | — | **no date, no comments** in both branches |
+| 2 | `planner.full_name` | `"Case is assigned to "` before span | gated off | `" :  "` | |
+| 3 | `qa` first + last | before-span `"Case is assigned to "` + after `" for QC"` (**no** trailing space — differs from top-line `" for QC "`) | gated off | `" :  "` | |
+| 4 | `planner.full_name` (span itself padded `" "` both sides) | `" Holds case"` | `" :  "` | `" :  "` | |
+| 5 | `created_user` first + last | `" Updated the case"` | `" : "` | `" :  "` | separators disagree between branches |
+| 6 | `qa` first + last | `" Rejected the case"` | gated off | `" :  "` | |
+| 7 | `qa` first + last | `" Submitted case for ortho check"` + instructions block | `" : "` | `" : "` | |
+| 8 | `created_user` first + last | `" Asked modifications"` + instructions block | `" : "` | `" : "` | |
+| 9 | `created_user` first + last | `" Required stl files"` | `" : "` | `" :  "` | separators disagree between branches |
+| 10 | `created_user` first + last | `" Required container files"` | `" :  "` | `" :  "` | |
+| 11 | `post_processing` first + last | `" uploaded stl files"` | `" :  "` | `" :  "` | |
+| 12 | `post_processing` first + last | `" uploaded container files"` | `" :  "` | `" :  "` | |
+| 13 | `created_user` first + **`lastt_name`** (sic — double-t typo in the original bundle) | `" Need stl files modifications"` | `" :  "` | `" :  "` | |
+| 14 | `created_user` first + **`lastt_name`** | `" Need container files modifications"` | `" :  "` | `" :  "` | |
+| 15 | `created_user` first + **`lastt_name`** | `" Plan Approved"` | `" :  "` | `" :  "` | **Branch A15 has extra guard `e.created_by===288`** — status 15 with `created_by≠288` in Branch A falls through to `""`; Branch B15 has no guard. History 15 ≠ top-line 15 (`" Marked case as completed"`) |
+| 18 | `created_user.username` | `" Marked case as completed"` | `" :  "` | `" :  "` | |
+
+Instructions block (statuses **7** and **8**, both branches, appended after sentence+date): `h6` `"Instructions (Setup ID: " + setup_id + ")"` + `h6` `"Check List Actions"` + `<ul style="list-style:disc;padding:0.5rem 1.5rem">` of checklist items joined with `" | "`.
+
+Comments (statuses other than 1): `.map(cases_status_users_comments[])` → comment icon `lB`, comment date same `"ddd, MMM DD YYYY"` + `" :  "` + `"HH:mm:ss"` pattern, body rendered via `dangerouslySetInnerHTML` (**we sanitize** — do not copy the raw sink).
+
+**STL tiles + Case history header** (casedetail_component @22600–23300): four `col-12 col-md-3` tiles, titles verbatim `Stl Upper File` / `Stl Lower File` / `Stl BIte Scan File` *(sic)* / `Stl BIte Scan File 2`; each tile body gated on its URL-state file var; download buttons `ze(file, key)` with labels `"Download upper stl for case " | "Download lower stl for case " | "Download bite scan stl for case " + U.name`. **Parity bug — replicate or consciously fix (recommend fix):** tile 4's download-button visibility checks `U.stl_byte_scan_file` (tile 3's field), not a distinct second-field. After the tiles: imported slot `nB({caseId})` — **decoded 2026-10-22 (D12): `nB` is the case-plan editor** (main bundle `const nB=e=>{ let{caseId:n}=e; … getCaseDetail → case_plans.map → tab state `"plans"` → getCasePlan / ipr_chart+text_notes+simulation_link_url edit form }`) — we mount our `CasePlanEditor` at this slot (parity, not a separate widget; open item closed), then header `["Case history ", he.role_name]` (trailing space before role name).
+
+**Assign widget** (top-sticky, perm `patient-cases-case-assign-to`): title = `"This case is assigned to "` + `planner.full_name` when assigned, else literal `"Assign Case to Planner"`; label `"Select Planner"`, empty option `"Select planner"`, options from `GET /user/treatment-planners?caseUid=…`; button `"Assign now"` → `POST /patient_cases/case_assign_to` with `p_case_id`, `user_id` (selected planner), and `p_case_status` = `"2"` when current status is `"1"` else current status (**assign auto-advances status 1→2**); followed by imported slot `aB({id})` (notification widget). When unassigned, the status-form chunk replaces the form with `message-div` `"Case is not assigned yet to any planner"`.
+
+**Contract (backend, since 2026-10-16 / Phase 7):** each history row also carries `created_by` (the **actor** who performed the transition — G3; distinct from `user_id`, which stays the Q6 route target — **and it gates Branch-A status 15 above via `created_by===288`**), comment objects carry both `body` and the **`comments` alias** (original SPA read `comments` — G2), and every user brief (`created_user`, `client`, `planner`, `qa`, `post_processing`, history `user_detail`) now embeds `role_name` (primary/first role, null when unassigned — G5).
 
 After a successful status POST: refetch case, toast `message`, optimistically bump the matching dashboard counter when next visiting.
 
@@ -198,7 +258,7 @@ Fields per recon §8 (required marked):
 | Patient Gender | ✅ | Male/Female/Other |
 | Patient Age | | number |
 | Patient Location | | Overseas / Travelling / Local (Customized) |
-| Case type | | (3-3) / (5-5) / Full arch correction |
+| Case type | | **select** `Select case type` / `Upper only` / `Lower only` / `(3-3)` / `(5-5)` / `Full arch correction` (was free text; converted 2026-10-20, options = §6 toolbar list — edit mode keeps an out-of-list legacy value as an extra option) |
 | Arch | | Upper only / Lower only / Both Arch |
 | Expected Time | ✅ | Express 8 hrs (paid) / Super 24 hrs / Normal 48 hrs |
 | Tooth Label Format | ✅ | Universal / FDI / Parlmer *(sic)* |
@@ -219,10 +279,10 @@ Submit → `POST /patient_cases/store` or `POST /patient_cases/update/:guid` (mu
 
 Shared pattern for users/roles/permissions/teams/sub-clients/approvals:
 
-- **List:** paginated table, sortable headers where recon noted (Users: First/Last Name, Email, User id, Profile, Action ▲), search box, `Filter` + `Create New …` buttons. Teams header quirk (recon #10): first column header renders blank, headers `Permission ▲` / `Action` — **do not copy the mislabel**; use `Name` / `Action` (deviation, cosmetic only).
+- **List:** paginated table, **sortable headers — full scope (2026-10-19 parity)**: click cycles **asc → desc → unsorted**; active header carries `sort_by=<key>&order=<asc|desc>` on the wire plus a `▲`/`▼` marker, sorting resets to page 1, third click strips both params (the endpoint's default order returns). Keys are a **per-endpoint whitelist** (never send anything else): generic groups via `sortFields` in `lib/crud.ts` (default `{id}`; roles/permissions add `name`+`guard_name`+`created_at`, teams `name`+`status`+`created_at`, sub-clients `name`+`client_id`+`status`+`created_at`), users via `SORT` in `routes/users.ts` (`first_name`, `last_name`, `email`, `id` — UI exposes `id`, `first_name` on the Name col, `email`), cases via `CASE_SORT` in `routes/cases.ts` (`id`, `case_id`, `status`, `case_category`, `name`, `email`, `gender`, `case_priority`, `start_date_time`, `created_at`, `updated_at`; UI exposes `case_id`, `status`, `case_category`, `name`, `email`, `gender`, `created_at` on `/cases`, `case_id`/`status`/`name`/`created_at` on completed+history). Unknown key → **200 + default order (id asc for generic; createdAt desc for completed+history; **`/cases` = bucket order since 2026-10-20** — status `NEW_CASE`(1) first, then `casePriority=urgent`, then `casePriority=modification`, then status {`7`,`9`,`10`,`15`}, then the rest; newest first by `createdAt` desc / `id` desc tiebreak inside every bucket)**, never 500. The bucket default is computed **only when no whitelisted `sort_by` is sent** (JS sort of id/status/priority/keys then hydrate — Prisma has no CASE orderBy) and **only on `GET /patient_cases`** (completed/history keep createdAt desc). **Static columns (pinned deviation 2026-10-19):** computed/relation columns never sort — Cases "Remaining Time" (computed countdown), "Clinic"/"Planner" (relation usernames), every screen's "Action" column; frontend must render them as plain `<th>` (no SortHeader button). Shared component `components/SortHeader.tsx` (`SortState` = `{key, dir} | null`, `nextSort()` handles the 3-state cycle). Plus search box + `Filter` + `Create New …` buttons. Teams header quirk (recon #10): first column header renders blank, headers `Permission ▲` / `Action` — **do not copy the mislabel**; use `Name` / `Action` (deviation, cosmetic only).
 - **Create/Edit:** form → `POST /…/store` or `POST /…/update/:id`.
 - **Detail:** `GET /…/:id` + delete button (`DELETE /…/:id`, confirm dialog).
-- **Users extra:** roles multi-select (7 slugs), teams multi-select, permissions inherited display, profile-pic upload `POST /user/profile-pic-update`, assign teams via `POST /team/assign-teams` / `remove-teams`, team detail `GET /team/get-teams-detail/:id`.
+- **Users extra (updated 2026-10-22):** roles = **single-select dropdown** (every user has exactly one role; wire = `roles: [id]` one-element number array — backend schema stays array). **NO teams field on the user form** (original portal user form has none; `teams` key omitted from store/update — omitting leaves existing team links untouched; teams are assigned via `POST /team/assign-teams` / `remove-teams` from the teams screens, not the user form). **permissions checkbox grid (2026-10-21 A1/B1)**: slugs from `GET /permissions` (perPage 100); prefill from detail-only `direct_permissions` (direct `UserPermission` layer only — role-inherited slugs are NOT pre-checked, checking them converts them to direct grants); submit always sends `permissions: string[]` (wholesale replace of the direct set; unknown slug → 422 from the server). `permissions` on the row = role ∪ direct (RBAC payload, display-only). Profile-pic upload `POST /user/profile-pic-update`, team detail `GET /team/get-teams-detail/:id`.
 - **Roles/Permissions:** name (slug) + guard_name. Permission pages: page-size select 5/10/20.
 
 ---

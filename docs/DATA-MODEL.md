@@ -51,7 +51,7 @@ Stored as `Int` on entities (not a PG enum) so 17 can exist without a writer —
 
 `super_admin`, `case_submission`, `quality_check`, `treatment_planner`, `post_processing`, `client`, `sub_client` (blueprint §2).
 
-`Role { id, guid, name (= slug), guardName="web", deletedAt }` · join `UserRole`.
+`Role { id, guid, name (= slug), guardName="api", deletedAt }` · join `UserRole`.
 
 ## 3. Permissions (80) — exact slugs (recon §7)
 
@@ -79,7 +79,7 @@ file/misc (8):  reset-password, upload-stl-file, check-stl-files, update-case-in
                 case-plan-update, case-plan-upload
 stray (1):      usama
 ```
-**45 + 6 + 6 + 5 + 9 + 8 + 1 = 80 ✓** — seed all 80 verbatim (`name` = slug, `guardName="web"`). `usama` exists, gates nothing (deviation D6).
+**45 + 6 + 6 + 5 + 9 + 8 + 1 = 80 ✓** — seed all 80 verbatim (`name` = slug, `guardName="api"` — live portal guard; recon 2026-10-21). `usama` exists, gates nothing (deviation D6).
 
 **Role → permission seed assignment** (derived from blueprint §2 duty column + transition perms; refine during build only if QA finds a gap):
 
@@ -143,12 +143,13 @@ model User {
   submittedCases PatientCase[] @relation("CreatorCases")
 }
 
-model Role { id, guid, name @unique, guardName @default("web"), deletedAt,
+model Role { id, guid, name @unique, guardName @default("api"), deletedAt,
              users UserRole[], permissions RolePermission[] }
-model Permission { id, guid, name @unique, guardName @default("web"), deletedAt,
-                   roles RolePermission[] }
+model Permission { id, guid, name @unique, guardName @default("api"), deletedAt,
+                   roles RolePermission[], users UserPermission[] }
 model UserRole { userId, roleId, @@id([userId, roleId]) }
 model RolePermission { roleId, permissionId, @@id([roleId, permissionId]) }
+model UserPermission { userId, permissionId, @@id([userId, permissionId]) } // direct grants (user-form checkboxes)
 
 model Team { id, guid, name, logo?, createdBy, status Int @default(1),
              deletedAt?, users UserTeam[], }

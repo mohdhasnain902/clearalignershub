@@ -186,5 +186,7 @@ services:
 | D8 | Login rate-limit (≥5 rapid failures → 429) | new hardening; original had none — credential-stuffing risk on a clinical portal |
 | D9 | Password change clears `localStorage.token` (original redirected to `/login` but left the JWT valid) | session-hygiene fix; bundle verified the token was not cleared |
 | D10 | `/case-detail/plan/:id` properly gated on `case-plans-detail` | original route gate was a comma-operator bug — `(perm.includes("case-plan-update"), jsx(VR))` evaluates the check and discards it, so the page always rendered for any authed user; we gate correctly |
+| D12 | `nB({caseId})` slot = our CasePlanEditor | bundle decode 2026-10-22: `nB` IS the case-plan editor (case_plans map + "plans" tab + ipr/text_notes/sim-link form); not a separate checklist widget — parity |
+| D13 | Styled ConfirmDialog replaces 4 `window.confirm` sites | messages byte-identical to original strings; modal is testable (confirm-yes/confirm-no) — native dialog was an e2e blind spot |
 
 Everything else — statuses, labels (sic), guards, filters, envelopes, permission slugs, tile table — is byte-faithful to the blueprint.
