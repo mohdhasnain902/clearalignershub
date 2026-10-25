@@ -117,6 +117,57 @@ export function isSuperAdmin(actor: Actor): boolean {
   return actor.roles.includes("super_admin");
 }
 
+// ---------------------------------------------------------------------------
+// Stage visibility (extension beyond casesportal parity, 2026-10-20).
+// The original portal's internal ops table showed ALL cases to every internal
+// role; this map narrows that by permission — the same lever super_admin
+// already controls. Each transition permission implies the case statuses it
+// is the working action for. Hand-curated against the §7.3 matrix + seed
+// ROLE_BINDINGS (prisma/seed.ts): a notFrom-based derivation would leak
+// downstream stages (ready-for-qa's notFrom allows every status except
+// 3,4,18 — far wider than intake's real queue).
+// Rules:
+//   - super_admin           → all statuses (null = no filter)
+//   - client / sub_client   → own-case OR-scope only (null = no status
+//     filter; the OR-scope in cases.ts still applies)
+//   - any other role        → union of statuses implied by held perms;
+//     archive 18/19 auto-added when ≥1 perm is mapped; empty set = sees
+//     nothing (least privilege).
+// ---------------------------------------------------------------------------
+export const STATUS_PERM_SCOPE: Record<string, number[]> = {
+  "ready-for-qa": [1, 2, 5, 6],
+  "need-more-case-info": [1, 2, 5],
+  "update-case-info": [4],
+  "reject-planner-case": [2, 3],
+  "approve-planner-case": [2, 3],
+  "need-case-modification": [3, 7],
+  "approve-case-by-ortho": [7, 15],
+  "upload-stl-file": [9, 13],
+  "upload-container-file": [10, 14],
+  "case-step-files-modification": [11],
+  "case-container-files-modification": [12],
+  "case-complete": [11, 12, 16],
+};
+
+/**
+ * Whitelist of case statuses the actor may see, or `null` = no status filter
+ * (super_admin: everything; client/sub_client: own-case scope only, applied
+ * separately). Pure — no DB access.
+ */
+export function statusesVisibleTo(roleNames: string[], permSlugs: string[]): number[] | null {
+  if (roleNames.includes("super_admin")) return null;
+  if (roleNames.includes("client") || roleNames.includes("sub_client")) return null;
+  const seen = new Set<number>();
+  for (const slug of permSlugs) {
+    for (const s of STATUS_PERM_SCOPE[slug] ?? []) seen.add(s);
+  }
+  if (seen.size > 0) {
+    seen.add(STATUS.CASE_COMPLETED); // archive visible to any pipeline participant
+    seen.add(STATUS.CASE_CANCELLED);
+  }
+  return [...seen].sort((a, b) => a - b);
+}
+
 function branchPasses(
   actor: Actor,
   current: number,
@@ -280,8 +331,15 @@ export async function applyStatusChange(
 
     // userId on the history row = Q6 routed user (the case-role owner for the
     // target status), NOT the actor — this is what the original does.
+    // createdBy = the actor who triggered the transition (G3; nullable for
+    // rows that predate the column — none in dev, kept for parity safety).
     const row = await tx.caseStatusUser.create({
-      data: { pCaseId: caseId, userId: routedUserId, caseStatus: to },
+      data: {
+        pCaseId: caseId,
+        userId: routedUserId,
+        caseStatus: to,
+        createdBy: actor.userId,
+      },
     });
 
     const commentIds: number[] = [];

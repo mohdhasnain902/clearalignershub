@@ -37,4 +37,13 @@ export const subClientsRouter = crudRouter({
     ...(b.status !== undefined ? { status: b.status } : {}),
   }),
   createdBy: true,
+  // §10 sortable headers — whitelist mirrors the displayed columns (2026-10-19).
+  sortFields: {
+    id: "id",
+    name: "name",
+    client_id: "clientId",
+    status: "status",
+    created_at: "createdAt",
+    updated_at: "updatedAt",
+  },
 });

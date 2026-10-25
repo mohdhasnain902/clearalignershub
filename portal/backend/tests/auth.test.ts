@@ -168,12 +168,18 @@ test("bootstrap returns user + roles + 80 permissions + counts", async () => {
   assert.equal(u.email, USER.email);
   assert.equal(u.is_active, 1);
   assert.ok(Array.isArray(u.roles) && u.roles.includes("super_admin"));
+  assert.equal(u.role_name, "super_admin"); // Story 1 (G5): primary role on bootstrap
   assert.equal(u.permissions.length, 80);
-  // count fields present (§5.3) — DB is empty for this user → 0s
+  // count fields present (§5.3). User-scoped counts → 0 (fresh fixture user);
+  // cases_count / cases_N_count are GLOBAL (userJson.ts — dashboard tile math),
+  // so assert parity against the live DB instead of a hard 0: the dev DB
+  // carries the S5 seed fixtures (seed-cases-s5.ts, S5-001..012) since 2026-10-15.
+  const totalCases = await prisma.patientCase.count();
+  const totalStatus1 = await prisma.patientCase.count({ where: { status: 1 } });
   assert.equal(u.created_user_cases_count, 0);
-  assert.equal(u.cases_count, 0);
+  assert.equal(u.cases_count, totalCases);
   assert.equal(u.notifications_count, 0);
-  assert.equal(u.cases_1_count, 0);
+  assert.equal(u.cases_1_count, totalStatus1);
   assert.equal(u.device_token, null);
   assert.equal(typeof u.created_at, "string");
 });

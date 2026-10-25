@@ -35,8 +35,12 @@ function dateRange(from: unknown, to: unknown): Prisma.PatientCaseWhereInput {
   // QA only pins valid ranges).
   if (gte && !Number.isNaN(gte.getTime())) w.createdAt = { ...(w.createdAt as object), gte } as never;
   if (lte && !Number.isNaN(lte.getTime())) {
-    // inclusive end-of-day when a bare date (YYYY-MM-DD) is sent
-    if (/^\d{4}-\d{2}-\d{2}$/.test(String(to))) lte.setHours(23, 59, 59, 999);
+    // Inclusive end-of-day when a bare date (YYYY-MM-DD) is sent.
+    // MUST be setUTCHours: new Date("YYYY-MM-DD") parses as UTC midnight, so
+    // local setHours would shift the window by the host offset (UTC+5 host
+    // closed the day at 18:59Z — cases created 19:00–24:00Z were filtered
+    // out; regressed phase3-parity date-range test during that window).
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(to))) lte.setUTCHours(23, 59, 59, 999);
     w.createdAt = { ...(w.createdAt as object), lte } as never;
   }
   return w;
@@ -52,7 +56,20 @@ export function caseFilters(query: Record<string, unknown>): Prisma.PatientCaseW
 
   if (query.patient_name) where.name = ins(String(query.patient_name));
   if (query.case_type) where.caseType = String(query.case_type);
-  if (query.clinic_name) Object.assign(where, clinicWhere(String(query.clinic_name)));
+
+  // OR-groups are collected then AND-ed together (never flat-merged into one
+  // `where.OR`): clinic_name and search each widen on their own columns, but
+  // both must hold — a flat OR would let a search match leak past the clinic
+  // scope (and vice versa).
+  const orGroups: Prisma.PatientCaseWhereInput[] = [];
+  if (query.clinic_name) orGroups.push(clinicWhere(String(query.clinic_name)));
+  // Free-text `search` (blueprint §4.3) — patient name / case id, same clause
+  // the history list already had; now shared by /patient_cases too.
+  if (query.search) {
+    const s = String(query.search);
+    orGroups.push({ OR: [{ name: ins(s) }, { caseId: ins(s) }] });
+  }
+  if (orGroups.length) where.AND = orGroups;
 
   if (String(query.is_prority_cases) === "1") where.casePriority = "urgent";
   if (String(query.is_modification_cases) === "1") where.casePriority = "modification";
@@ -61,14 +78,10 @@ export function caseFilters(query: Record<string, unknown>): Prisma.PatientCaseW
   return where;
 }
 
-// /cases_histories — same surface plus free-text `search` (name / case id).
+// /cases_histories — identical surface now (search lives in caseFilters);
+// kept as a named wrapper so the history route reads domain-correct.
 export function historyFilters(query: Record<string, unknown>): Prisma.PatientCaseWhereInput {
-  const where = caseFilters(query);
-  if (query.search) {
-    const s = String(query.search);
-    where.OR = [{ name: ins(s) }, { caseId: ins(s) }];
-  }
-  return where;
+  return caseFilters(query);
 }
 
 // /users — `search` hits username / first / last / email (recon §4.3).

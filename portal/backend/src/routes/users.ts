@@ -26,6 +26,7 @@ import { requirePermission } from "../middleware/rbac.js";
 import { paginate, parsePage } from "../lib/paginate.js";
 import { activeMatch, iso, assertUnique } from "../lib/crud.js";
 import { userJson, computeUserCounts } from "../lib/userJson.js";
+import { userFilters } from "../lib/filters.js";
 import { roleJson } from "./roles.js";
 
 export const usersRouter = Router();
@@ -35,16 +36,21 @@ const gate = (action: string) => [requireAuth, requirePermission(`users-${action
 const roleBrief = (r: any) => ({ id: r.id, guid: r.guid, name: r.name, guard_name: r.guardName });
 const teamBrief = (t: any) => ({ id: t.id, guid: t.guid, name: t.name, logo: t.logo, status: t.status });
 
-// Prisma include powering the reduced row: role perms union + team links.
+// Prisma include powering the reduced row: role perms union + direct grants +
+// team links.
 const rowInclude = {
   roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
+  permissions: { include: { permission: true } }, // direct UserPermission rows
   teams: { include: { team: true } },
 } as const;
 
-// Union of permission slugs across the user's roles (capture row had 34 items).
-function permSlugsOf(u: { roles: any[] }): string[] {
+// Effective permission slugs = role-union ∪ direct grants (original userJson
+// semantics: role template pre-fills the form, checked boxes persist as
+// direct attach()s; gates must see both layers).
+function permSlugsOf(u: { roles: any[]; permissions: any[] }): string[] {
   const set = new Set<string>();
   for (const ur of u.roles) for (const rp of ur.role.permissions) set.add(rp.permission.name);
+  for (const up of u.permissions) set.add(up.permission.name);
   return [...set];
 }
 
@@ -80,18 +86,9 @@ usersRouter.get(
   asyncHandler(async (req, res) => {
     const { page, perPage, skip, take } = parsePage(req);
     const search = String(req.query.search ?? req.query.q ?? "").trim();
-    const where = {
-      deletedAt: null,
-      ...(search
-        ? {
-            OR: [
-              { firstName: { contains: search, mode: "insensitive" as const } },
-              { lastName: { contains: search, mode: "insensitive" as const } },
-              { email: { contains: search, mode: "insensitive" as const } },
-            ],
-          }
-        : {}),
-    };
+    // Shared filter (adds username — recon §4.3) instead of an inline copy
+    // that only matched first/last/email.
+    const where = userFilters({ search });
     // Whitelisted sortable columns only — no raw input reaches Prisma.
     const SORT: Record<string, string> = {
       first_name: "firstName",
@@ -151,9 +148,11 @@ const baseFields = {
   monthly_target_cases: z.number().int().min(0).optional(),
   extra_cases: z.number().int().min(0).optional(),
   is_8_hours_enabled: z.number().int().min(0).max(1).optional(),
-  // M2M link sets (role ids / team ids) — replace-on-update when present.
+  // M2M link sets (role ids / team ids / permission slugs) — replace-on-update
+  // when present. Original sends permissions[] as slug strings on store/update.
   roles: z.array(z.number().int().positive()).optional(),
   teams: z.array(z.number().int().positive()).optional(),
+  permissions: z.array(z.string().trim().min(1)).optional(),
 };
 const storeSchema = z.object({
   ...baseFields,
@@ -164,7 +163,28 @@ const updateSchema = z.object(baseFields).partial().extend({
 });
 
 // Apply the M2M link sets (create-only; caller passes full target sets).
-async function syncLinks(userId: number, roleIds?: number[], teamIds?: number[]) {
+// Resolve permission slugs → ids BEFORE any user write, so an unknown slug
+// 422s without leaving an orphan user behind (matches the unique-check
+// ordering above). Returns { ids } on success, { error } on unknown slugs,
+// {} when the key was absent (caller decides leave-vs-clear).
+async function resolvePermIds(slugs?: string[]): Promise<{ ids?: number[]; error?: string }> {
+  if (!slugs) return {};
+  const unique = [...new Set(slugs)];
+  const found = await prisma.permission.findMany({
+    where: { name: { in: unique }, deletedAt: null },
+    select: { id: true, name: true },
+  });
+  const known = new Set(found.map((p) => p.name));
+  const unknown = unique.filter((s) => !known.has(s));
+  if (unknown.length) return { error: `Unknown permission: ${unknown.join(", ")}` };
+  return { ids: found.map((p) => p.id) };
+}
+
+// Apply the M2M link sets. Role/team arrays: create passes full target sets;
+// update passes each only when its key was sent (undefined = leave).
+// permIds: number[] = replace wholesale (absent-on-create default [], absent
+// on update = untouched).
+async function syncLinks(userId: number, roleIds?: number[], teamIds?: number[], permIds?: number[]) {
   if (roleIds) {
     await prisma.userRole.deleteMany({ where: { userId } });
     if (roleIds.length)
@@ -174,6 +194,13 @@ async function syncLinks(userId: number, roleIds?: number[], teamIds?: number[])
     await prisma.userTeam.deleteMany({ where: { userId } });
     if (teamIds.length)
       await prisma.userTeam.createMany({ data: teamIds.map((teamId) => ({ userId, teamId })) });
+  }
+  if (permIds) {
+    await prisma.userPermission.deleteMany({ where: { userId } });
+    if (permIds.length)
+      await prisma.userPermission.createMany({
+        data: permIds.map((permissionId) => ({ userId, permissionId })),
+      });
   }
 }
 
@@ -208,7 +235,10 @@ usersRouter.post(
 
     // Map snake_case body → Prisma columns explicitly (never spread raw body:
     // Prisma rejects unknown args like first_name).
-    const { roles, teams } = b;
+    const { roles, teams, permissions } = b;
+    // Resolve permission slugs BEFORE the user write (unknown slug → 422, no orphan row).
+    const perm = await resolvePermIds(permissions);
+    if (perm.error) return fail(res, 422, perm.error);
     const user = await prisma.user.create({
       data: {
         username: b.username,
@@ -232,7 +262,8 @@ usersRouter.post(
         ...(b.is_8_hours_enabled !== undefined ? { is8HoursEnabled: b.is_8_hours_enabled } : {}),
       },
     });
-    await syncLinks(user.id, roles ?? [], teams ?? []); // default: no roles/teams
+    // Absent permissions key on create = start with no direct grants (roles still apply).
+    await syncLinks(user.id, roles ?? [], teams ?? [], perm.ids ?? []);
     return ok(res, await fullUserJson(user.id), "Created");
   })
 );
@@ -252,6 +283,9 @@ usersRouter.get(
         role_name: user.roles[0]?.role.name ?? null,
         roles: user.roles.map((ur) => roleJson(ur.role)),
         permissions: permSlugsOf(user),
+        // Direct layer only (UserPermission rows) — form prefill source; the
+        // merged `permissions` above stays the RBAC payload (role ∪ direct).
+        direct_permissions: user.permissions.map((p) => p.permission.name),
         teams: user.teams.map((l) => teamBrief(l.team)),
       },
       "OK"
@@ -279,7 +313,10 @@ usersRouter.post(
       if (m) return fail(res, 422, m);
     }
 
-    const { password, roles, teams, ...fields } = b;
+    const { password, roles, teams, permissions, ...fields } = b;
+    // Resolve slugs pre-write so a 422 leaves the existing links untouched.
+    const perm = await resolvePermIds(permissions);
+    if (perm.error) return fail(res, 422, perm.error);
     await prisma.user.update({
       where: { id: existing.id },
       data: {
@@ -311,7 +348,8 @@ usersRouter.post(
         ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}),
       },
     });
-    await syncLinks(existing.id, roles, teams);
+    // undefined link keys leave that set untouched; perm.ids undefined = leave direct grants.
+    await syncLinks(existing.id, roles, teams, perm.ids);
     return ok(res, await fullUserJson(existing.id), "Updated");
   })
 );

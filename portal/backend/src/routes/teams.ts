@@ -51,6 +51,15 @@ export const teamsRouter = crudRouter({
   }),
   uniqueField: undefined, // Team.name is NOT unique in the original (duplicates allowed)
   createdBy: true,
+  // §10 sortable headers — recon ▲ on the name column (CASESPORTAL-APP #10);
+  // extended to status/created/updated for full-scope parity (2026-10-19).
+  sortFields: {
+    id: "id",
+    name: "name",
+    status: "status",
+    created_at: "createdAt",
+    updated_at: "updatedAt",
+  },
 });
 
 // --- /team/* extras (singular prefix) ----------------------------------------
@@ -113,7 +122,9 @@ teamExtrasRouter.get(
     if (!team) return fail(res, 404, "Not found");
     const links = await prisma.userTeam.findMany({
       where: { teamId: team.id },
-      include: { user: true },
+      // G7: roles loaded so the users[] rows can carry role_name (same
+      // convention as fullUserJson / userBrief).
+      include: { user: { include: { roles: { include: { role: true } } } } },
     });
     const users = links.map((l) => ({
       id: l.user.id,
@@ -124,6 +135,7 @@ teamExtrasRouter.get(
       email: l.user.email,
       profile_pic: l.user.profilePic,
       status: l.user.status,
+      role_name: l.user.roles[0]?.role.name ?? null,
     }));
     return ok(res, { ...teamJson(team), users }, "OK");
   })

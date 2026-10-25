@@ -43,6 +43,7 @@ import {
   StatusMachineError,
   STATUS_LABELS,
   STATUS,
+  statusesVisibleTo,
 } from "../lib/statusMachine.js";
 
 export const casesRouter = Router(); // mounted /api/patient_cases
@@ -51,6 +52,82 @@ export const completedCasesRouter = Router(); // mounted /api/patient_case
 export const userCaseExtrasRouter = Router(); // mounted /api/user (planner dropdowns)
 
 const gate = (action: string) => [requireAuth, requirePermission(`patient-cases-${action}`)];
+
+// ---------------------------------------------------------------------------
+// §10 sortable headers (full-scope extension 2026-10-19) — shared by the 3
+// case list routes (GET /patient_cases, /patient_case/completed_cases,
+// /cases_histories). Whitelisted snake_case query key → Prisma scalar column;
+// no raw input reaches Prisma (users.ts SORT pattern). Relation sorts
+// (Clinic/Planner usernames) are NOT sortable — scalar columns only (pinned
+// deviation, see IMPLEMENTATION_LOG). Unknown key / missing dir → the pre-sort
+// default `{ createdAt: "desc" }` so existing order is byte-preserved —
+// applies to completed_cases + cases_histories; the MAIN list (GET /
+// patient_cases) routes the unsorted/unknown case to the bucket default
+// below instead (user decision 2026-10-20, FP §10).
+// ---------------------------------------------------------------------------
+const CASE_SORT: Record<string, string> = {
+  id: "id",
+  case_id: "caseId",
+  status: "status",
+  case_category: "caseCategory",
+  name: "name", // patient-name column
+  email: "email",
+  gender: "gender",
+  case_priority: "casePriority",
+  start_date_time: "startDateDateTime",
+  created_at: "createdAt",
+  updated_at: "updatedAt",
+};
+function caseOrderBy(req: Request) {
+  const key = String(req.query.sort_by ?? req.query.sort ?? "");
+  const dir = String(req.query.order ?? req.query.direction ?? "asc").toLowerCase();
+  return CASE_SORT[key]
+    ? { [CASE_SORT[key]]: dir === "desc" ? ("desc" as const) : ("asc" as const) }
+    : ({ createdAt: "desc" as const });
+}
+
+// ---------------------------------------------------------------------------
+// §10 bucket default order — MAIN case list only (user decision 2026-10-20).
+// When no whitelisted sort key is present, order by urgency bucket instead of
+// plain createdAt desc:
+//   0 = status NEW_CASE (1)                       1 = casePriority "urgent"
+//   2 = casePriority "modification"               3 = status {7, 9, 10, 15}
+//   4 = everything else
+// Within a bucket: createdAt desc, id desc tiebreak (newest first).
+// Prisma has no CASE-expression orderBy → sort ids in JS (keys-only select
+// over the already-filtered set), page them, then hydrate the page rows by id
+// (portal-scale sets; ordering is preserved explicitly, never by Prisma).
+// Only GET /patient_cases uses this — completed_cases/history stay createdAt
+// desc (scoped change).
+// ---------------------------------------------------------------------------
+const bucketOf = (c: { status: number; casePriority: string | null }): number => {
+  if (c.status === STATUS.NEW_CASE) return 0;
+  if (c.casePriority === "urgent") return 1;
+  if (c.casePriority === "modification") return 2;
+  if (
+    c.status === STATUS.PENDING_ORTHO_CHECK ||
+    c.status === STATUS.PENDING_STEP_FILES ||
+    c.status === STATUS.PENDING_CONTAINER_FILES ||
+    c.status === STATUS.APPROVE_PLAN
+  )
+    return 3;
+  return 4;
+};
+
+/** Page ids under the bucket default (see bucketOf). `where` is the caller's scoped filter. */
+async function bucketDefaultIds(where: unknown, skip: number, take: number): Promise<number[]> {
+  const keys = await prisma.patientCase.findMany({
+    where: where as never,
+    select: { id: true, status: true, casePriority: true, createdAt: true },
+  });
+  keys.sort(
+    (a, b) =>
+      bucketOf(a) - bucketOf(b) ||
+      b.createdAt.getTime() - a.createdAt.getTime() ||
+      b.id - a.id,
+  );
+  return keys.slice(skip, skip + take).map((k) => k.id);
+}
 
 // ---------------------------------------------------------------------------
 // File storage (ARCH §8): STORAGE_DIR/<caseGuid>/<uuid><ext>, 200 MB cap,
@@ -221,6 +298,9 @@ function userBrief(u: any) {
     profile_pic: u.profilePic,
     clinic_name: u.clinicName,
     status: u.status,
+    // G5: primary (first) role name — same convention as fullUserJson; null
+    // when the include did not load roles (defensive, matches original nulls).
+    role_name: u.roles?.[0]?.role?.name ?? null,
   };
 }
 
@@ -250,6 +330,9 @@ const statusUserJson = (r: any) => ({
   guid: r.guid,
   p_case_id: r.pCaseId,
   user_id: r.userId,
+  // G3: actor who performed the transition (bundle reads it only for the
+  // client-branch 288 gate on status 15; null for pre-column rows).
+  created_by: r.createdBy ?? null,
   case_status: r.caseStatus,
   status: r.status,
   created_at: iso(r.createdAt),
@@ -259,6 +342,9 @@ const statusUserJson = (r: any) => ({
     id: c.id,
     guid: c.guid,
     body: c.body,
+    // G2: the bundle reads comment text from `comments` (dangerouslySetInnerHTML
+    // on e.comments); `body` kept because recon captures used it as source.
+    comments: c.body,
     created_at: iso(c.createdAt),
   })),
 });
@@ -384,29 +470,37 @@ function caseDetailJson(r: any) {
   };
 }
 
+// G5: embedded users load roles so userBrief.role_name is populated (the
+// original Laravel User model always carried role_name on serialization).
+const userWithRoles = { include: { roles: { include: { role: true } } } } as const;
+
 const detailInclude = {
   images: { orderBy: { order: "asc" as const } },
   xrays: { orderBy: { order: "asc" as const } },
   pdfs: true,
   casePlans: true,
   caseStatusUsers: {
-    include: { user: true, comments: { orderBy: { createdAt: "asc" as const } } },
+    include: {
+      user: userWithRoles,
+      comments: { orderBy: { createdAt: "asc" as const } },
+    },
     orderBy: { createdAt: "asc" as const },
   },
-  creator: true,
-  client: true,
-  planner: true,
-  qa: true,
-  postProcessor: true,
+  creator: userWithRoles,
+  client: userWithRoles,
+  planner: userWithRoles,
+  qa: userWithRoles,
+  postProcessor: userWithRoles,
 } as const;
 
-const listInclude = { creator: true, planner: true } as const;
+const listInclude = { creator: userWithRoles, planner: userWithRoles } as const;
 
 // ---------------------------------------------------------------------------
 // Lookup + IDOR scope (QA §10: client A must not reach client B's case).
-// Internal roles (everything except client/sub_client) see all cases — the
-// original /cases screen is an internal ops table. Clients/sub-clients are
-// scoped to cases they created, own, or that hang off their sub-clients (D19).
+// Clients/sub-clients are scoped to cases they created, own, or that hang off
+// their sub-clients (D19). Internal roles: visibility is permission-derived
+// (STATUS_PERM_SCOPE, 2026-10-20 extension) — super_admin sees all; stage
+// roles see only the statuses their held transition perms act on.
 // ---------------------------------------------------------------------------
 async function findCase(param: string) {
   const q = String(param);
@@ -414,21 +508,31 @@ async function findCase(param: string) {
   return prisma.patientCase.findFirst({ where: { deletedAt: null, ...where }, include: detailInclude });
 }
 
-export function caseScope(actor: AuthContext): { OR?: Record<string, unknown>[] } {
+export function caseScope(actor: AuthContext): {
+  OR?: Record<string, unknown>[];
+  status?: { in: number[] };
+} {
   const internal = actor.roleNames.some((r) => r !== "client" && r !== "sub_client");
-  if (internal) return {};
-  return {
-    OR: [
-      { createdBy: actor.userId },
-      { clientId: actor.userId },
-      { subClient: { clientId: actor.userId } },
-    ],
-  };
+  if (!internal) {
+    // Clients/sub-clients: own-case OR-scope, any status (archive included).
+    return {
+      OR: [
+        { createdBy: actor.userId },
+        { clientId: actor.userId },
+        { subClient: { clientId: actor.userId } },
+      ],
+    };
+  }
+  // Internal roles: stage visibility derived from held transition perms
+  // (STATUS_PERM_SCOPE). null → no filter (super_admin); empty set →
+  // `{ status: { in: [] } }` matches nothing (least privilege).
+  const vis = statusesVisibleTo(actor.roleNames, actor.permSlugs);
+  return vis === null ? {} : { status: { in: vis } };
 }
 
 function scopedWhere(actor: AuthContext, filters: Record<string, unknown>) {
   const scope = caseScope(actor);
-  return scope.OR ? { AND: [filters, scope] } : filters;
+  return Object.keys(scope).length > 0 ? { AND: [filters, scope] } : filters;
 }
 
 // File-attachment side effects shared by store + update. Scalar STL/attachment
@@ -492,16 +596,38 @@ casesRouter.get(
   asyncHandler(async (req, res) => {
     const { page, perPage, skip, take } = parsePage(req);
     const where = scopedWhere(req.auth!, caseFilters(req.query as Record<string, unknown>));
-    const [rows, total] = await Promise.all([
-      prisma.patientCase.findMany({
-        where: where as never,
-        include: listInclude,
-        orderBy: { createdAt: "desc" },
-        skip,
-        take,
-      }),
+
+    // §10: explicit whitelisted sort → normal Prisma path (order unchanged).
+    const sortKey = String(req.query.sort_by ?? req.query.sort ?? "");
+    if (CASE_SORT[sortKey]) {
+      const [rows, total] = await Promise.all([
+        prisma.patientCase.findMany({
+          where: where as never,
+          include: listInclude,
+          orderBy: caseOrderBy(req),
+          skip,
+          take,
+        }),
+        prisma.patientCase.count({ where: where as never }),
+      ]);
+      return ok(res, paginate(rows.map(listRow), total, page, perPage, req.path));
+    }
+
+    // §10 bucket default (2026-10-20): ids first (bucket + createdAt desc),
+    // hydrate the page by id — `where` carries the client scope, so the id
+    // set is already authorized.
+    const [pageIds, total] = await Promise.all([
+      bucketDefaultIds(where, skip, take),
       prisma.patientCase.count({ where: where as never }),
     ]);
+    const found = pageIds.length
+      ? await prisma.patientCase.findMany({
+          where: { id: { in: pageIds } } as never,
+          include: listInclude,
+        })
+      : [];
+    const byId = new Map(found.map((r) => [r.id, r]));
+    const rows = pageIds.flatMap((id) => byId.get(id) ?? []);
     return ok(res, paginate(rows.map(listRow), total, page, perPage, req.path));
   })
 );
@@ -567,6 +693,7 @@ casesRouter.get(
     if (!kase) return fail(res, 404, "Not found");
     // IDOR: client/sub_client may only read in-scope cases (QA §10).
     const scope = caseScope(req.auth!);
+    if (scope.status && !scope.status.in.includes(kase.status)) return fail(res, 404, "Not found");
     if (scope.OR) {
       const inScope = await prisma.patientCase.findFirst({
         where: { id: kase.id, OR: scope.OR as never },
@@ -589,6 +716,7 @@ casesRouter.post(
     const kase = await findCase(req.params.id!);
     if (!kase) return fail(res, 404, "Not found");
     const scope = caseScope(req.auth!);
+    if (scope.status && !scope.status.in.includes(kase.status)) return fail(res, 404, "Not found");
     if (scope.OR) {
       const inScope = await prisma.patientCase.findFirst({
         where: { id: kase.id, OR: scope.OR as never },
@@ -644,16 +772,20 @@ casesRouter.delete(
 
 // ===========================================================================
 // POST /patient_cases/case_assign_to — Q5 (blueprint §362, ARCH): body
-// { p_case_id, assign_to } → plannerId = assign_to, status = 2, history row
-// with comment `Case is assigned to <planner>`. Target must hold the
-// treatment_planner role (D22 — dropdown is fed from that role only).
+// { p_case_id, assign_to | user_id, p_case_status? } → plannerId = assign_to
+// or user_id, history row with comment `Case is assigned to <planner>`.
+// Status bump: only auto-bumps 1→2 (client/ortho unassigned); does NOT force
+// status = 2 always (p_case_status may carry the current status as a no-op).
+// Target must hold the treatment_planner role (D22).
 // ===========================================================================
 casesRouter.post(
   "/case_assign_to",
   ...gate("case-assign-to"),
   asyncHandler(async (req, res) => {
     const pCaseId = String(req.body?.p_case_id ?? "");
-    const assignTo = Number(req.body?.assign_to);
+    // Frontend sends user_id; older callers sent assign_to — accept both.
+    const rawAssign = req.body?.user_id ?? req.body?.assign_to;
+    const assignTo = Number(rawAssign);
     if (!pCaseId) return fail(res, 422, "The p case id field is required.");
     if (!Number.isInteger(assignTo) || assignTo <= 0) {
       return fail(res, 422, "The selected assign to is invalid.");
@@ -672,12 +804,19 @@ casesRouter.post(
     });
     if (!planner) return fail(res, 422, "The selected assign to is invalid.");
 
+    // Only bump 1→2 (Q5). Other statuses keep their current value — p_case_status
+    // is a parity no-op (frontend sends it but the original never overwrote mid-flow).
+    const nextStatus = kase.status === STATUS.NEW_CASE ? STATUS.IN_PLANNING : kase.status;
+
     const label = planner.fullName || planner.username;
     const result = await prisma.$transaction(async (tx) => {
-      await tx.patientCase.update({ where: { id: kase.id }, data: { plannerId: planner.id, status: STATUS.IN_PLANNING } });
+      await tx.patientCase.update({
+        where: { id: kase.id },
+        data: { plannerId: planner.id, status: nextStatus },
+      });
       // Q4: every case-status write lands a history row server-side.
       const row = await tx.caseStatusUser.create({
-        data: { pCaseId: kase.id, userId: planner.id, caseStatus: STATUS.IN_PLANNING },
+        data: { pCaseId: kase.id, userId: planner.id, caseStatus: nextStatus },
       });
       const c = await tx.caseStatusComment.create({
         data: { caseStatusUserId: row.id, body: `Case is assigned to ${label}` },
@@ -703,6 +842,9 @@ const statusSchema = z.object({
   case_status: z.coerce.number().int("The case status must be an integer."),
   comments: z.string().optional(),
   user_id: z.union([z.string(), z.number()]).optional(), // parity field — ignored (D23)
+  // Form B (post-processing): we-transfer link as text field.
+  stl_file_by_post_processing_we_transfer_link: z.string().optional(),
+  // Form B file is uploaded via multipart — read from req.files, not body.
 });
 
 casesRouter.post(
@@ -729,8 +871,29 @@ casesRouter.post(
     };
     const userComments = comments && comments.trim() !== "" ? [comments] : [];
 
+    // Form B extras: file (multipart field stl_file_by_post_processing) OR
+    // WeTransfer link. Persisted on the case row after a successful status
+    // change (same request, post-transaction — parity with original Laravel
+    // which stored the file during the same POST but not inside the status tx).
+    const formBFile = firstOf(req.files as Express.Multer.File[] | undefined, "stl_file_by_post_processing");
+    const formBLink = String(req.body?.stl_file_by_post_processing_we_transfer_link ?? "").trim();
+
     try {
       const result = await applyStatusChange(prisma, { caseId: kase.id, to, actor, userComments });
+
+      // Persist Form B extras only when provided (Form A sends neither).
+      if (formBFile || formBLink) {
+        const update: Record<string, string | null> = {};
+        if (formBFile) {
+          // Store under the same case dir used by other scalar file columns.
+          update.stlFileByPostProcessing = saveToCaseDir(kase.guid, formBFile);
+        }
+        if (formBLink) {
+          update.stlFileByPostProcessingWeTransferLink = formBLink;
+        }
+        await prisma.patientCase.update({ where: { id: kase.id }, data: update });
+      }
+
       const fresh = await prisma.patientCase.findUniqueOrThrow({ where: { id: kase.id }, include: detailInclude });
       return ok(
         res,
@@ -778,7 +941,7 @@ completedCasesRouter.get(
       ? (where as never)
       : ({ AND: [caseFilters(req.query as Record<string, unknown>), { status: STATUS.CASE_COMPLETED }] } as never);
     const [rows, total] = await Promise.all([
-      prisma.patientCase.findMany({ where: effective, include: listInclude, orderBy: { createdAt: "desc" }, skip, take }),
+      prisma.patientCase.findMany({ where: effective, include: listInclude, orderBy: caseOrderBy(req), skip, take }),
       prisma.patientCase.count({ where: effective }),
     ]);
     return ok(res, paginate(rows.map(listRow), total, page, perPage, req.path));
@@ -798,7 +961,7 @@ caseMiscRouter.get(
     const [rows, total] = await Promise.all([
       prisma.patientCase.findMany({
         where: where as never,
-        orderBy: { createdAt: "desc" },
+        orderBy: caseOrderBy(req),
         skip,
         take,
       }),

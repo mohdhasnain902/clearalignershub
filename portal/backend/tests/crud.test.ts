@@ -67,6 +67,7 @@ async function wipeFixtures() {
   if (ids.length) {
     await prisma.userRole.deleteMany({ where: { userId: { in: ids } } });
     await prisma.userTeam.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.userPermission.deleteMany({ where: { userId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   }
   await prisma.role.deleteMany({ where: { name: { startsWith: P4 } } });
@@ -165,7 +166,7 @@ test("roles: list paginator shape + top-level `role` quirk + seeded rows", async
   for (const k of ["id", "guid", "name", "guard_name", "created_at", "updated_at", "deleted_at"]) {
     assert.ok(k in role, `role row missing ${k}`);
   }
-  assert.equal(role.guard_name, "web");
+  assert.equal(role.guard_name, "api"); // live portal guard (recon 2026-10-21)
   assert.equal(role.deleted_at, null);
 });
 
@@ -216,6 +217,46 @@ test("roles: update/:id → 200; delete → 404 after; excluded from list", asyn
 
   const list = await j(await call(adminToken, "/api/roles?per_page=100"));
   assert.ok(!list.data.data.some((r: any) => r.id === createdRoleId), "excluded from list");
+});
+
+// ---- §10 list parity: generic search / sort (T1) ----------------------------
+// crudRouter's list must honour `search` (case-insensitive contains over the
+// group's label column) and whitelisted `sort_by`/`order`, falling back to
+// id asc on an unknown key instead of 500-ing (B1–B2).
+test("generic list: search filters by name (case-insensitive); miss → 200/0", async () => {
+  const hit = await j(await call(adminToken, "/api/roles?search=SUPER_"));
+  assert.equal(hit.status, 200);
+  assert.ok(hit.data.data.length >= 1, "expected seeded super_admin role");
+  // every returned row actually contains the needle — proves the list is
+  // filtered, not an unfiltered page with a matching row by luck
+  assert.ok(
+    hit.data.data.every((r: any) => r.name.toLowerCase().includes("super_")),
+    "search must filter rows server-side"
+  );
+
+  const miss = await j(await call(adminToken, "/api/roles?search=zzz-no-such-role-zzz"));
+  assert.equal(miss.status, 200);
+  assert.equal(miss.data.total, 0, "count() must be filtered too");
+  assert.deepEqual(miss.data.data, []);
+});
+
+test("generic list: sort_by=id&order=desc honored; unknown key → id asc (no 500)", async () => {
+  const desc = await j(await call(adminToken, "/api/roles?sort_by=id&order=desc&per_page=100"));
+  assert.equal(desc.status, 200);
+  const ids = desc.data.data.map((r: any) => r.id);
+  assert.ok(ids.length >= 2, "need ≥2 roles to observe ordering");
+  for (let i = 1; i < ids.length; i++) {
+    assert.ok(ids[i] <= ids[i - 1], `desc violated at ${i}: ${ids[i - 1]} → ${ids[i]}`);
+  }
+
+  // `guard_name` IS whitelisted for roles (§10 sortFields) and all rows tie at
+  // "web" (unstable order) — probe a truly unknown key for the fallback path.
+  const bad = await j(await call(adminToken, "/api/roles?sort_by=ghost_column&order=desc&per_page=100"));
+  assert.equal(bad.status, 200, "unknown sort key must not 500");
+  const fb = bad.data.data.map((r: any) => r.id);
+  for (let i = 1; i < fb.length; i++) {
+    assert.ok(fb[i] >= fb[i - 1], `fallback violated at ${i}: ${fb[i - 1]} → ${fb[i]}`);
+  }
 });
 
 // ---- permissions ------------------------------------------------------------
@@ -381,6 +422,118 @@ test("users: detail shape, search filter, sort, update roles → role_name null"
   });
   assert.equal(up.status, 200);
   assert.equal((await j(up)).data.role_name, null);
+});
+
+// ---- P4c: direct per-user permission grants (UserPermission) ----------------
+// Contract: permissions[] on store/update is a slug list replaced wholesale;
+// GET permissions = role-union ∪ direct; unknown slug → 422 with NO side effects.
+test("P4c: store with direct grants → GET union = role ∪ direct; unknown slug → 422, no orphan", async () => {
+  // unknown slug on store → 422 BEFORE the user row exists (resolve-first ordering)
+  const bad = await call(adminToken, "/api/users/store", {
+    method: "POST",
+    body: JSON.stringify({
+      username: `${P4}perm-bad`, email: `${P4}perm-bad@example.com`, password: "Valid-Pass-9",
+      first_name: "Bad", last_name: "Slug", permissions: ["not-a-real-slug"],
+    }),
+  });
+  assert.equal(bad.status, 422);
+  assert.equal((await j(bad)).message, "Unknown permission: not-a-real-slug");
+  assert.equal(
+    await prisma.user.count({ where: { username: `${P4}perm-bad` } }),
+    0,
+    "no orphan user after unknown-slug 422"
+  );
+
+  // valid store: role treatment_planner (has patient-cases-*) + 2 direct users-* grants
+  const planner = await prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } });
+  const r = await call(adminToken, "/api/users/store", {
+    method: "POST",
+    body: JSON.stringify({
+      username: `${P4}perm-ok`, email: `${P4}perm-ok@example.com`, password: "Valid-Pass-9",
+      first_name: "Perm", last_name: "Grantee",
+      roles: [planner.id],
+      permissions: ["users-list", "users-store"],
+    }),
+  });
+  assert.equal(r.status, 200);
+  const created = (await j(r)).data;
+  assert.ok(
+    created.permissions.includes("patient-cases-list"),
+    "role-inherited slug present (B1 union)"
+  );
+  assert.ok(created.permissions.includes("users-list") && created.permissions.includes("users-store"),
+    "direct grants present");
+});
+
+test("P4c: update replace semantics + omit = untouched + unknown = 422 no-op", async () => {
+  const target = await prisma.user.findUniqueOrThrow({ where: { username: `${P4}perm-ok` } });
+
+  // replace: drop users-store, add approvals-list → old gone, kept/new present
+  const rep = await call(adminToken, `/api/users/update/${target.id}`, {
+    method: "POST",
+    body: JSON.stringify({ permissions: ["users-list", "pending-approvals-list"] }),
+  });
+  assert.equal(rep.status, 200);
+  const after = (await j(rep)).data;
+  assert.ok(after.permissions.includes("pending-approvals-list"));
+  assert.ok(after.permissions.includes("users-list"));
+  assert.ok(!after.permissions.includes("users-store"), "replaced grant gone");
+  assert.ok(after.permissions.includes("patient-cases-list"), "role-union still present");
+
+  // omit permissions key → direct grants untouched
+  const noop = await call(adminToken, `/api/users/update/${target.id}`, {
+    method: "POST",
+    body: JSON.stringify({ first_name: "Perm2" }),
+  });
+  assert.equal(noop.status, 200);
+  const rows = await prisma.userPermission.count({ where: { userId: target.id } });
+  assert.equal(rows, 2, "omit key = leave direct grants");
+
+  // unknown slug → 422 and prior grants intact (resolve-before-write)
+  const bad = await call(adminToken, `/api/users/update/${target.id}`, {
+    method: "POST",
+    body: JSON.stringify({ permissions: ["bogus-slug"] }),
+  });
+  assert.equal(bad.status, 422);
+  assert.equal((await j(bad)).message, "Unknown permission: bogus-slug");
+  assert.equal(
+    await prisma.userPermission.count({ where: { userId: target.id } }),
+    2,
+    "failed update left grants untouched"
+  );
+});
+
+// userFilters ORs username / first / last / email (recon §4.3) — pin that the
+// username column is hit independently of email, which the test above can't
+// distinguish (its needle sits in BOTH columns).
+test("users: search hits username column independently of email/name", async () => {
+  const r = await call(adminToken, "/api/users/store", {
+    method: "POST",
+    body: JSON.stringify({
+      username: `${P4}nameonly`,
+      email: `${P4}unrelated@example.com`,
+      password: "Valid-Pass-9",
+      first_name: "Plain",
+      last_name: "Body",
+    }),
+  });
+  assert.equal(r.status, 200);
+
+  // needle lives ONLY in username (email/first/last don't contain it)
+  const byUser = await j(await call(adminToken, `/api/users?search=${P4}nameonly`));
+  assert.deepEqual(
+    byUser.data.data.map((u: any) => u.username),
+    [`${P4}nameonly`],
+    "username column not searched"
+  );
+
+  // needle lives ONLY in email → the two columns are searched independently
+  const byMail = await j(await call(adminToken, `/api/users?search=${P4}unrelated`));
+  assert.deepEqual(
+    byMail.data.data.map((u: any) => u.username),
+    [`${P4}nameonly`],
+    "email column not searched"
+  );
 });
 
 test("users: paginator beyond last page → empty data, no 500", async () => {

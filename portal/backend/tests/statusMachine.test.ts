@@ -274,6 +274,21 @@ test("applyStatusChange: D1 — non-super_admin cannot 15 from 7; admin can", as
   await prisma.patientCase.delete({ where: { id: fresh.id } });
 });
 
+test("applyStatusChange: created_by records the actor, user_id stays the Q6 route (G3)", async () => {
+  // Fresh case at 7; 7→9 routes user_id → clientId while ORTHO (103) acts —
+  // created_by must be the actor, never the routed role-owner.
+  const fresh = await prisma.patientCase.create({
+    data: { createdBy: clientId, clientId, plannerId, qaId: qaUserId, postProcessingId: postId, name: "G3 Case", status: 7 },
+  });
+  const r = await applyStatusChange(prisma, { caseId: fresh.id, to: 9, actor: ORTHO });
+  const row = await prisma.caseStatusUser.findUniqueOrThrow({ where: { id: r.statusUserId } });
+  assert.equal(row.userId, clientId); // Q6 route (unchanged)
+  assert.equal(row.createdBy, ORTHO.userId); // Story 3 (G3): actor ≠ route
+  await prisma.caseStatusComment.deleteMany({ where: { caseStatusUser: { pCaseId: fresh.id } } });
+  await prisma.caseStatusUser.deleteMany({ where: { pCaseId: fresh.id } });
+  await prisma.patientCase.delete({ where: { id: fresh.id } });
+});
+
 test("applyStatusChange: unassigned Q6 pointer → 422 with planner message", async () => {
   const orphan = await prisma.patientCase.create({
     data: { createdBy: clientId, clientId, name: "Orphan", status: 3 },

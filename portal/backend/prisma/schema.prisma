@@ -54,6 +54,7 @@ model User {
 
   roles          UserRole[]
   teams          UserTeam[]
+  permissions    UserPermission[] // direct grants (Spatie-style; union with role perms on read)
   notifications  Notification[]
   subClients     SubClient[] // client user → sub-clients they own
   assignedCases  PatientCase[] @relation("PlannerCases")
@@ -70,7 +71,7 @@ model Role {
   id          Int      @id @default(autoincrement())
   guid        String   @unique @default(uuid())
   name        String   @unique
-  guardName   String   @default("web")
+  guardName   String   @default("api") // live portal guard is "api" (recon 2026-10-21)
   deletedAt   DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -83,12 +84,13 @@ model Permission {
   id        Int       @id @default(autoincrement())
   guid      String    @unique @default(uuid())
   name      String    @unique
-  guardName String    @default("web")
+  guardName String    @default("api") // live portal guard is "api" (recon 2026-10-21)
   deletedAt DateTime?
   createdAt DateTime  @default(now()) // §5.4 parity: permission rows expose created_at/updated_at
   updatedAt DateTime  @default(now()) @updatedAt // default backfills the 80 existing seed rows
 
   roles RolePermission[]
+  users UserPermission[] // direct per-user grants
 }
 
 model UserRole {
@@ -107,6 +109,18 @@ model RolePermission {
   permission   Permission @relation(fields: [permissionId], references: [id])
 
   @@id([roleId, permissionId])
+}
+
+// Direct user→permission grants (original sends permissions[] on user
+// store/update — checked boxes become attach()s; role perms remain a
+// separate template layer). Effective perms = role-union ∪ direct.
+model UserPermission {
+  userId       Int
+  permissionId Int
+  user         User       @relation(fields: [userId], references: [id])
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([userId, permissionId])
 }
 
 model Team {
@@ -283,6 +297,10 @@ model CaseStatusUser {
   pCase      PatientCase @relation(fields: [pCaseId], references: [id])
   userId     Int
   user       User     @relation(fields: [userId], references: [id])
+  // G3: WHO performed the transition (the authenticated actor). userId above
+  // is the Q6 routed role-owner; these differ whenever staff moves a case.
+  // Plain Int (no relation): the bundle only numeric-compares it (288 gate).
+  createdBy  Int?
   caseStatus Int
   status     Int      @default(1)
   createdAt  DateTime @default(now())

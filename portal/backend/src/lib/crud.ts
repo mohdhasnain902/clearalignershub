@@ -43,6 +43,13 @@ export interface CrudConfig {
   // Extra top-level keys on the LIST response only (recon §5.4: /roles adds `role`).
   topLevel?: (req: Request) => Record<string, unknown>;
   createdBy?: boolean; // stamp createdBy from auth (teams, sub-clients)
+  // List `search` hits these columns (case-insensitive contains). Default:
+  // name — every generic group's label column. Override when a group has a
+  // better free-text surface (none today; users is a hand-written router).
+  searchFields?: string[];
+  // List `sort_by` whitelist: query param → Prisma column. Default only `id`
+  // (safe floor); groups with extra sortable columns extend it (§10 Users).
+  sortFields?: Record<string, string>;
 }
 
 export function crudRouter(cfg: CrudConfig): Router {
@@ -52,14 +59,32 @@ export function crudRouter(cfg: CrudConfig): Router {
   const d = cfg.delegate as any;
 
   // GET /<base> — paginated list, deleted rows excluded.
+  // `search` (case-insensitive contains over cfg.searchFields) and
+  // `sort_by`/`order` (whitelisted via cfg.sortFields) — §10 list parity.
   router.get(
     "/",
     ...gate("list"),
     asyncHandler(async (req, res) => {
       const { page, perPage, skip, take } = parsePage(req);
-      const where = { deletedAt: null };
+      const where: Record<string, unknown> = { deletedAt: null };
+
+      const search = String(req.query.search ?? req.query.q ?? "").trim();
+      if (search) {
+        const fields = cfg.searchFields ?? ["name"];
+        const cond = fields.map((f) => ({ [f]: { contains: search, mode: "insensitive" } }));
+        where.OR = cond;
+      }
+
+      // Sort: query key must be in the whitelist, direction coerced to asc/desc.
+      const SORT = cfg.sortFields ?? { id: "id" };
+      const key = String(req.query.sort_by ?? req.query.sort ?? "");
+      const dir = String(req.query.order ?? req.query.direction ?? "asc").toLowerCase();
+      const orderBy = SORT[key]
+        ? { [SORT[key]]: dir === "desc" ? ("desc" as const) : ("asc" as const) }
+        : { id: "asc" as const };
+
       const [rows, total] = await Promise.all([
-        d.findMany({ where, include: cfg.include, orderBy: { id: "asc" }, skip, take }),
+        d.findMany({ where, include: cfg.include, orderBy, skip, take }),
         d.count({ where }),
       ]);
       const paginator = paginate(rows.map(cfg.map), total, page, perPage, req.path);

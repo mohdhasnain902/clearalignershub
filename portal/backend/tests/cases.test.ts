@@ -249,6 +249,202 @@ test("list: paginator shape + §5.5 row keys", async () => {
   assert.equal(row.case_priority, "High");
 });
 
+// ---- §10 list parity: `search` + clinic AND semantics (T1 / B3) ------------
+// caseFilters builds OR-groups then AND-s them together: `search` (patient
+// name OR case id) and `clinic_name` each widen on their own columns, but both
+// must hold. A flat OR would let a search match leak past the clinic scope.
+test("list: `search` matches patient name AND case id (insensitive); miss → 0", async () => {
+  await createCase(submitToken, { case_id: "cs-srch-a", name: "cs Needle Alpha" });
+  await createCase(submitToken, { case_id: "cs-srch-b", name: "cs Needle Beta" });
+
+  // name hit — only the two needle cases exist (everything else is "cs Patient")
+  const byName = await j(await call(adminToken, "/api/patient_cases?search=cs%20Needle"));
+  assert.equal(byName.status, 200);
+  assert.equal(byName.data.total, 2, "name search must narrow the list");
+  const ids = byName.data.data.map((x: any) => x.case_id).sort();
+  assert.deepEqual(ids, ["cs-srch-a", "cs-srch-b"]);
+
+  // case-id hit — the second OR leg of the search clause
+  const byId = await j(await call(adminToken, "/api/patient_cases?search=cs-srch-b"));
+  assert.equal(byId.data.total, 1);
+  assert.equal(byId.data.data[0].case_id, "cs-srch-b");
+
+  const miss = await j(await call(adminToken, "/api/patient_cases?search=zzz-no-case-zzz"));
+  assert.equal(miss.status, 200);
+  assert.equal(miss.data.total, 0);
+  assert.deepEqual(miss.data.data, []);
+});
+
+test("list: `search` ANDs with `clinic_name` (flat OR would leak the twin)", async () => {
+  const clientB = await prisma.user.findUniqueOrThrow({ where: { username: CLIENT_B.username } });
+  // Distinct clinics on the two owning clients; reset afterwards so later
+  // tests in this file see the untouched fixtures.
+  await prisma.user.update({ where: { id: clientIdA }, data: { clinicName: "Clinic Alpha" } });
+  await prisma.user.update({ where: { id: clientB.id }, data: { clinicName: "Clinic Beta" } });
+  try {
+    // same patient name on both, different owning clinic
+    await createCase(submitToken, {
+      case_id: "cs-cl-a",
+      name: "cs Twin X",
+      client_id: String(clientIdA),
+    });
+    await createCase(submitToken, {
+      case_id: "cs-cl-b",
+      name: "cs Twin X",
+      client_id: String(clientB.id),
+    });
+
+    // search alone → both twins
+    const alone = await j(await call(adminToken, "/api/patient_cases?search=cs%20Twin"));
+    assert.equal(alone.data.total, 2, "search alone must match both twins");
+
+    // + clinic_name → only the Alpha-owned twin. Under a flat OR the Beta twin
+    // would still match via `search` and leak past the clinic scope.
+    const scoped = await j(
+      await call(adminToken, "/api/patient_cases?search=cs%20Twin&clinic_name=Clinic%20Alpha")
+    );
+    assert.equal(scoped.data.total, 1, "clinic_name must AND with search, not OR");
+    assert.equal(scoped.data.data[0].case_id, "cs-cl-a");
+
+    // clinic alone → still just the Alpha twin (clinic leg works on its own)
+    const clinicOnly = await j(
+      await call(adminToken, "/api/patient_cases?clinic_name=Clinic%20Beta")
+    );
+    assert.equal(clinicOnly.data.total, 1, "clinic_name alone must filter");
+    assert.equal(clinicOnly.data.data[0].case_id, "cs-cl-b");
+  } finally {
+    await prisma.user.update({ where: { id: clientIdA }, data: { clinicName: null } });
+    await prisma.user.update({ where: { id: clientB.id }, data: { clinicName: null } });
+  }
+});
+
+// ---- §10 list parity: `sort_by`/`order` (T1) --------------------------------
+// caseOrderBy whitelists scalar columns (CASE_SORT in cases.ts) across all
+// three case lists (main / completed / histories). Unknown key must never 500
+// — Laravel parity: bad sort is ignored. Fallback differs per list: main list
+// → §10 bucket default (2026-10-20); completed/histories → createdAt desc.
+test("list: sort_by=case_id asc/desc honored; unknown key → 200 fallback", async () => {
+  await createCase(submitToken, { case_id: "cs-sort-b" });
+  await createCase(submitToken, { case_id: "cs-sort-a" });
+  await createCase(submitToken, { case_id: "cs-sort-c" });
+
+  const asc = await j(
+    await call(adminToken, "/api/patient_cases?search=cs-sort&sort_by=case_id&order=asc&per_page=100")
+  );
+  assert.equal(asc.status, 200);
+  const ascIds = asc.data.data.map((x: any) => x.case_id);
+  assert.deepEqual(ascIds, ["cs-sort-a", "cs-sort-b", "cs-sort-c"], "case_id asc");
+
+  const desc = await j(
+    await call(adminToken, "/api/patient_cases?search=cs-sort&sort_by=case_id&order=desc&per_page=100")
+  );
+  assert.deepEqual(
+    desc.data.data.map((x: any) => x.case_id),
+    ["cs-sort-c", "cs-sort-b", "cs-sort-a"],
+    "case_id desc"
+  );
+
+  // `guard_name` is NOT in CASE_SORT → main list falls back to the bucket
+  // default (still createdAt desc here: all three cases are status 1/b0),
+  // no 500
+  const bad = await j(
+    await call(adminToken, "/api/patient_cases?search=cs-sort&sort_by=guard_name&order=desc")
+  );
+  assert.equal(bad.status, 200, "unknown sort key must not 500");
+  assert.equal(bad.data.total, 3, "filter still applies under fallback sort");
+
+  // shared caseOrderBy also serves completed_cases + cases_histories
+  const comp = await call(adminToken, "/api/patient_case/completed_cases?sort_by=case_id&order=desc");
+  assert.equal(comp.status, 200, "completed_cases honors sort_by");
+  const hist = await call(adminToken, "/api/cases_histories?sort_by=name&order=asc");
+  assert.equal(hist.status, 200, "cases_histories honors sort_by");
+});
+
+// ---- §10 bucket default order (2026-10-20) ---------------------------------
+// No whitelisted sort_by on the MAIN list → FRONTEND-PROMPT §10 buckets:
+// b0 status NEW_CASE(1) → b1 casePriority "urgent" → b2 "modification" →
+// b3 status {7,9,10,15} → b4 rest; createdAt desc inside each bucket.
+// Status/priority are stamped straight via prisma (transitions would need the
+// full Q4/Q6 flow) and createdAt is pinned per row so same-ms creation can't
+// flip the within-bucket order (deterministic, no flake).
+test("list: default order = §10 bucket order; explicit sort beats it", async () => {
+  // fixture prefix `cs-bucket` (search matches case_id — see sort test above)
+  const cid = ["cs-bucket-0", "cs-bucket-1", "cs-bucket-2", "cs-bucket-3", "cs-bucket-4", "cs-bucket-5"];
+  const rowId: Record<string, number> = {};
+  for (const id of cid) rowId[id] = (await createCase(submitToken, { case_id: id })).id;
+
+  // [case_id, status, casePriority] — creation order 0..5 = createdAt asc
+  const plan: Array<[string, number, string | null]> = [
+    ["cs-bucket-0", 1, null], // b0 NEW_CASE
+    ["cs-bucket-1", 3, "urgent"], // b1 (status must leave 1 or b0 wins)
+    ["cs-bucket-2", 4, "modification"], // b2
+    ["cs-bucket-3", 9, null], // b3 PENDING_STEP_FILES
+    ["cs-bucket-4", 15, null], // b3 APPROVE_PLAN (newer → sorts before cs-bucket-3)
+    ["cs-bucket-5", 3, null], // b4 rest
+  ];
+  const base = Date.now() - 600_000; // fixed, distinct minutes per row
+  for (let i = 0; i < plan.length; i++) {
+    const [id, status, priority] = plan[i];
+    await prisma.patientCase.update({
+      where: { id: rowId[id] },
+      data: { status, casePriority: priority, createdAt: new Date(base + i * 60_000) },
+    });
+  }
+  const expected = [
+    "cs-bucket-0", // b0
+    "cs-bucket-1", // b1
+    "cs-bucket-2", // b2
+    "cs-bucket-4", // b3, createdAt desc (4 stamped after 3)
+    "cs-bucket-3", // b3
+    "cs-bucket-5", // b4
+  ];
+
+  // 1. no sort param → bucket order
+  const def = await j(await call(adminToken, "/api/patient_cases?search=cs-bucket&per_page=100"));
+  assert.equal(def.status, 200);
+  assert.deepEqual(
+    def.data.data.map((x: any) => x.case_id),
+    expected,
+    "bucket default order"
+  );
+
+  // 2. pagination slices the ORDERED id list (page 2 = buckets tail, not newest)
+  const p1 = await j(await call(adminToken, "/api/patient_cases?search=cs-bucket&per_page=3&current_page=1"));
+  assert.deepEqual(
+    p1.data.data.map((x: any) => x.case_id),
+    expected.slice(0, 3),
+    "page 1 = first 3 of bucket order"
+  );
+  const p2 = await j(await call(adminToken, "/api/patient_cases?search=cs-bucket&per_page=3&current_page=2"));
+  assert.deepEqual(
+    p2.data.data.map((x: any) => x.case_id),
+    expected.slice(3),
+    "page 2 = rest of bucket order"
+  );
+
+  // 3. explicit whitelisted sort BEATS the bucket default
+  const asc = await j(
+    await call(adminToken, "/api/patient_cases?search=cs-bucket&sort_by=case_id&order=asc&per_page=100")
+  );
+  assert.equal(asc.status, 200);
+  assert.deepEqual(
+    asc.data.data.map((x: any) => x.case_id),
+    cid,
+    "explicit sort_by=case_id beats buckets"
+  );
+
+  // 4. unknown sort key → bucket default (never 500, never createdAt desc)
+  const bad = await j(
+    await call(adminToken, "/api/patient_cases?search=cs-bucket&sort_by=guard_name&per_page=100")
+  );
+  assert.equal(bad.status, 200, "unknown sort key must not 500");
+  assert.deepEqual(
+    bad.data.data.map((x: any) => x.case_id),
+    expected,
+    "unknown sort falls back to bucket default"
+  );
+});
+
 // ---- store ------------------------------------------------------------------
 test("store: super_admin without case_id → 422 required", async () => {
   const r = await call(adminToken, "/api/patient_cases/store", {
@@ -452,6 +648,19 @@ test("assign_to: invalid planner / missing target / success sets status 2 + hist
   assert.equal(missCase.status, 404);
 });
 
+// S6 dashboard sends user_id (not assign_to) — accept both aliases (cases.ts:674).
+test("assign_to: accepts frontend user_id alias as assign_to", async () => {
+  const c = await createCase(submitToken, { case_id: "cs-asg-uid" });
+  const r = await call(adminToken, "/api/patient_cases/case_assign_to", {
+    method: "POST",
+    body: JSON.stringify({ p_case_id: c.guid, user_id: plannerId }),
+  });
+  const b = await j(r);
+  assert.equal(r.status, 200, JSON.stringify(b));
+  assert.equal(b.data.status, STATUS.IN_PLANNING);
+  assert.equal(b.data.planner_id, plannerId);
+});
+
 // ---- Q4/Q6 update_patient_case_status ---------------------------------------
 test("status: 422 invalid / dead 17; 404 unknown; 403 without transition perm", async () => {
   const c = await createCase(submitToken, { case_id: "cs-st-1" }, { qaId });
@@ -504,6 +713,39 @@ test("status: Q4 history writers + V() comment + user comment for ready-for-qa",
   assert.equal(row.user_id, qaId);
   const bodies = row.cases_status_users_comments.map((x: any) => x.body);
   assert.ok(bodies.some((b: string) => b === "cs note"), `user comment missing: ${JSON.stringify(bodies)}`);
+});
+
+// Story 2+3 (G2/G3/G5) — the three bundle contract gaps: created_by on history
+// rows, comment `comments` alias, role_name on every embedded user_detail.
+test("status G2/G3/G5: created_by = actor, comment `comments` alias, user_detail.role_name", async () => {
+  const submitUser = await prisma.user.findUniqueOrThrow({ where: { email: SUBMIT.email } });
+  const c = await createCase(submitToken, { case_id: "cs-gaps" }, { qaId });
+  await call(adminToken, "/api/patient_cases/case_assign_to", {
+    method: "POST",
+    body: JSON.stringify({ p_case_id: c.guid, assign_to: plannerId }),
+  });
+
+  // Story 2: detail embeds role_name (creator self-own → case_submission; planner → treatment_planner)
+  const detail = (await j(await call(adminToken, `/api/patient_cases/${c.guid}`))).data;
+  assert.equal(detail.created_user?.role_name, "case_submission");
+  assert.equal(detail.planner?.role_name, "treatment_planner");
+
+  // Story 3: transition 2→3 as submit (has ready-for-qa) — Q6 routes qaId
+  const r = await call(submitToken, "/api/patient_cases/update_patient_case_status", {
+    method: "POST",
+    body: JSON.stringify({ p_case_id: c.guid, case_status: 3, comments: "cs gap note" }),
+  });
+  const rb = await j(r);
+  assert.equal(r.status, 200, JSON.stringify(rb));
+  const d = rb.data;
+  const row = d.case_status_users.find((h: any) => h.id === d._status_change.statusUserId);
+  assert.ok(row);
+  assert.equal(row.user_id, qaId); // Q6 route unchanged
+  assert.equal(row.created_by, submitUser.id); // Story 3 (G3): actor, not route
+  const note = row.cases_status_users_comments.find((x: any) => x.body === "cs gap note");
+  assert.ok(note, JSON.stringify(row.cases_status_users_comments));
+  assert.equal(note.comments, "cs gap note"); // Story 3 (G2): bundle reads `comments`
+  assert.equal(row.user_detail?.role_name, "quality_check"); // Story 2: routed user's role
 });
 
 test("status: 1→3 without qa pointer → 422, status unchanged", async () => {
@@ -592,6 +834,68 @@ test("status: lifecycle assign → ortho approve → step files → complete (Q6
   assert.equal(d18.status, 18);
   const row18 = d18.case_status_users.find((h: any) => h.id === d18._status_change.statusUserId);
   assert.equal(row18.user_id, clientIdA, "Q6: status 18 → clientId");
+});
+
+// Form B (FRONTEND-PROMPT §7): multipart field + WeTransfer link persisted on
+// successful status change; Form A leaves both null.
+test("Form B: 9→11 with stl_file_by_post_processing + WeTransfer link persists both", async () => {
+  const clientToken = await login(CLIENT_A.email, CLIENT_A.password);
+  // Client self-owns so Q6 11 routes to clientIdA (same shape as lifecycle test).
+  const c = await createCase(clientToken, { case_id: "cs-formb" }, { qaId });
+  const postUser = await prisma.user.create({
+    data: {
+      username: "csformb",
+      email: "csformb@example.com",
+      passwordHash: await bcrypt.hash("CsFormB-Pass9", 10),
+      firstName: "Cs",
+      lastName: "FormB",
+      fullName: "Cs FormB",
+      is_active: 1,
+    },
+  });
+  const postRole = await prisma.role.findUniqueOrThrow({ where: { name: "post_processing" } });
+  await prisma.userRole.create({ data: { userId: postUser.id, roleId: postRole.id } });
+  await prisma.patientCase.update({
+    where: { id: c.id as number },
+    data: { status: 9, postProcessingId: postUser.id },
+  });
+  const postTok = await login("csformb@example.com", "CsFormB-Pass9");
+
+  const stlBytes = new Uint8Array([0x73, 0x74, 0x6c, 0x46, 0x42]);
+  const fd = multipart(
+    {
+      p_case_id: c.guid,
+      case_status: "11",
+      stl_file_by_post_processing_we_transfer_link: "https://we.tl/t-formb",
+    },
+    [{ field: "stl_file_by_post_processing", name: "post.stl", type: "application/octet-stream", body: stlBytes }],
+  );
+  const r = await call(postTok, "/api/patient_cases/update_patient_case_status", {
+    method: "POST",
+    body: fd,
+  });
+  const b = await j(r);
+  assert.equal(r.status, 200, JSON.stringify(b));
+  const d = b.data;
+  assert.equal(d.status, 11);
+  assert.ok(d.stl_file_by_post_processing, "Form B file not persisted");
+  assert.match(d.stl_file_by_post_processing!, /\.stl$/);
+  assert.equal(d.stl_file_by_post_processing_we_transfer_link, "https://we.tl/t-formb");
+
+  // File is served via scalar-field path (whitelisted SCALAR_FILE_FIELDS).
+  const fileR = await call(adminToken, `/api/files/${d.guid}?field=stl_file_by_post_processing`);
+  assert.equal(fileR.status, 200);
+  assert.deepEqual(new Uint8Array(await fileR.arrayBuffer()), stlBytes);
+
+  // Form A (JSON, no extras) must not clobber the Form B fields.
+  const formA = await call(postTok, "/api/patient_cases/update_patient_case_status", {
+    method: "POST",
+    body: JSON.stringify({ p_case_id: c.guid, case_status: 13 }),
+  });
+  const fa = await j(formA);
+  assert.equal(formA.status, 200, JSON.stringify(fa));
+  assert.equal(fa.data.stl_file_by_post_processing, d.stl_file_by_post_processing);
+  assert.equal(fa.data.stl_file_by_post_processing_we_transfer_link, "https://we.tl/t-formb");
 });
 
 // ---- completed_cases --------------------------------------------------------

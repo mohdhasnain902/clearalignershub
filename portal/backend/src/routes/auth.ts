@@ -84,12 +84,14 @@ authRouter.post(
 
 // ---------------------------------------------------------------------------
 // GET /api/user/get_user_from_token — session bootstrap: full user (§5.3) +
-// roles[] + permissions[] (permission slugs, e.g. super_admin → 80).
+// role_name + roles[] + permissions[] (permission slugs, e.g. super_admin → 80).
+// role_name = primary (first) role — same convention as fullUserJson (users.ts).
 // ---------------------------------------------------------------------------
 async function bootstrapPayload(auth: AuthContext) {
   const [counts] = await Promise.all([computeUserCounts(auth.userId)]);
   return {
     ...userJson(auth.user as never, counts),
+    role_name: auth.roleNames[0] ?? null,
     roles: auth.roleNames,
     permissions: auth.permSlugs,
   };

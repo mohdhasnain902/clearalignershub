@@ -5,7 +5,7 @@ import cors from "cors";
 import { prisma } from "./lib/prisma.js";
 import { fail } from "./lib/envelope.js";
 import { authRouter } from "./routes/auth.js";
-import { rolesRouter } from "./routes/roles.js";
+import { rolesRouter, rolesExtrasRouter } from "./routes/roles.js";
 import { permissionsRouter } from "./routes/permissions.js";
 import { teamsRouter, teamExtrasRouter } from "./routes/teams.js";
 import { subClientsRouter } from "./routes/subClients.js";
@@ -47,6 +47,7 @@ export function createApp() {
 
   // Phase 4 — resource CRUD (blueprint §4.1–4.7): generic verbs + user extras.
   app.use("/api/roles", rolesRouter);
+  app.use("/api", rolesExtrasRouter); // extension: /roles/:id/permissions GET|PUT
   app.use("/api/permissions", permissionsRouter);
   app.use("/api/teams", teamsRouter);
   app.use("/api", teamExtrasRouter); // singular /team/assign-teams|remove-teams|get-teams-detail

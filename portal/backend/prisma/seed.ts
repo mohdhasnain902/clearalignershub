@@ -210,7 +210,7 @@ async function main(): Promise<void> {
     await prisma.permission.upsert({
       where: { name },
       update: {},
-      create: { name, guardName: "web" },
+      create: { name, guardName: "api" }, // live guard is "api" (recon 2026-10-21)
     });
   }
 
@@ -227,7 +227,7 @@ async function main(): Promise<void> {
     const role = await prisma.role.upsert({
       where: { name: roleName },
       update: {},
-      create: { name: roleName, guardName: "web" },
+      create: { name: roleName, guardName: "api" }, // live guard is "api" (recon 2026-10-21)
     });
 
     const ids =

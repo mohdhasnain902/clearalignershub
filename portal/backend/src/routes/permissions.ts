@@ -30,4 +30,12 @@ export const permissionsRouter = crudRouter({
   updateSchema: body.partial(),
   toPrisma: (b) => ({ name: b.name, guardName: b.guard_name ?? "web" }),
   uniqueField: { field: "name", message: "The name has already been taken." },
+  // §10 sortable headers — same whitelist shape as roles (2026-10-19).
+  sortFields: {
+    id: "id",
+    name: "name",
+    guard_name: "guardName",
+    created_at: "createdAt",
+    updated_at: "updatedAt",
+  },
 });
