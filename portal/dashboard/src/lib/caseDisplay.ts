@@ -52,6 +52,15 @@ export function fmtKarachi(iso: string | null | undefined): string {
 }
 
 /**
+ * Date-only variant of fmtKarachi for Completed's list (user-requested 2026-10-26):
+ * drop the time part; full timestamp stays on the detail page.
+ * Returns `ddd, MMM DD YYYY` — e.g. 'Tue, Oct 14 2026'.
+ */
+export function fmtKarachiDate(iso: string | null | undefined): string {
+  return fmtKarachi(iso).split(' : ')[0] // reuse fmtKarachi, truncate at ' : HH:mm:ss'
+}
+
+/**
  * Remaining time for a list row (bundle: parseInt(expected_time) hours after
  * start_date_time, clamped at 0 — expired rows pin to 0h 0m 0s, never negative).
  */

@@ -1,0 +1,1400 @@
+{
+ "nodes": [
+  {
+   "id": "docs_casesportal_blueprint_doc",
+   "label": "CasesPortal Blueprint — Canonical Rebuild Specification",
+   "file_type": "document",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_overview",
+   "label": "Layer overview: React SPA, 63 routes, Laravel API, POST-only writes, 7 roles × 80 permissions",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§1",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_post_only_writes",
+   "label": "Write contract: POST only — no PUT/PATCH anywhere in the bundle",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§1",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_role_roster",
+   "label": "7 canonical role slugs (super_admin, case_submission, quality_check, treatment_planner, post_processing, client, sub_client)",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§2",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_caaligner_superuser",
+   "label": "CAaligner@cco hardcoded superuser gate on status 15/19 transitions and tiles",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§2",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_notification_counters",
+   "label": "Notification counters notifications_admin_count / notifications_case_submission_count; no notifications permission exists",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§2",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_route_map",
+   "label": "Route map of 63 paths: auth and white-label entries, core admin, case and approval screens",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§3",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_white_label_logins",
+   "label": "~28 white-label brand login routes funneling to one /login API",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§3",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_api_contract",
+   "label": "API contract: endpoint inventory, status-change payloads, GET filters, other write notes",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§4",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_endpoint_inventory",
+   "label": "Endpoint inventory — 55 templates across 11 groups with envelope {message, data, status}",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§4.1",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_status_change_payloads",
+   "label": "Status-change payloads on update_patient_case_status: Form A selector vs Form B upload panel, user_id routed per target status",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§4.2",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_get_filters",
+   "label": "GET filter parameters for /patient_cases, /cases_histories, /users and /notifications",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§4.3",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_other_write_notes",
+   "label": "Other write notes: case_assign_to planner assignment, verified_by_client read-shaped mutation, no PUT/PATCH",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§4.4",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_auth_session",
+   "label": "Auth and session: POST /login token to localStorage, GET /user/get_user_from_token bootstrap, duplicate password endpoints",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§5",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_rbac_model",
+   "label": "RBAC model: 7 roles × 80 permission slugs, server-side enforcement",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§6",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_workflow_permissions",
+   "label": "Workflow slugs gating target statuses (ready-for-qa to 3 … case-container-files-modification to 14) plus file/misc slugs",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§6",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_case_status_machine",
+   "label": "19-state case status machine — canonical enum, per-surface label maps, guards, history, flow, tiles",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§7",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_canonical_status_table",
+   "label": "Rebuild rule: one canonical id→label table; per-surface label maps are display-only",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§7.1",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_surface_label_maps",
+   "label": "Per-surface label vocabularies: Map T (3 display chains, all 19→\"\"; case_status chips 1–15+18), F-A /cases static role-gated select (15/19 admin-only), F-B /history, oB badge, TILE",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§7.2",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-09"
+  },
+  {
+   "id": "docs_casesportal_blueprint_transition_guard_matrix",
+   "label": "Status transition guard matrix (permission ∧ current status ∧ username)",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§7.3",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_history_events",
+   "label": "History events from the client-side V(short, long, userId) helper (11 events) plus server-written case_status_users timeline",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§7.4",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_state_flow",
+   "label": "State flow diagram — guards rendered as edges across the 19 statuses",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§7.5",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_dashboard_tiles",
+   "label": "Dashboard tiles: status id → /cases/N route → per-role visibility guards",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§7.6",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_case_form",
+   "label": "Case create / update form — recon §8 field table authoritative; store, update and check_case_id endpoints",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§8",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_screen_inventory",
+   "label": "Screen inventory from live DOM: /cases filters, /history enum select, admin lists, case-detail order, dashboard tile board",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§9",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_erd",
+   "label": "ERD: User/Team/Role/Permission, SubClient → PatientCase aggregate with images, plans and status history",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§10",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_gotchas_open_questions",
+   "label": "Gotchas and open questions — retained recon items, session-2 additions, G3 resolution, question register Q1–Q6",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§11",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_retained_gotchas",
+   "label": "Retained recon gotchas 1–11 (no PUT/PATCH, duplicate passwords, filter mismatch, sic strings, usama, badge 74199)",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§11.1",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_new_gotchas",
+   "label": "New gotchas: sic labels are contract, CAaligner@cco hardcoded, id-15 label collisions, Map-T renders empty for 19, oB badge gap",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§11.2",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_g3_resolution",
+   "label": "G3 resolved: dashboard tiles and history enum are the same 19-id machine",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§11.3",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  },
+  {
+   "id": "docs_casesportal_blueprint_open_questions",
+   "label": "Question register Q1–Q6: Q1–Q4 RESOLVED (Q2=Select A static JSX, prior 7-option DOM=truncation; Q3=Map-T 19→\"\" code-verified in 3 chains), Q5 strong inference, Q6 inferred",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§11.4",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-09"
+  },
+  {
+   "id": "docs_casesportal_blueprint_methodology",
+   "label": "Methodology and compliance: bundle regexes, authenticated GETs, DOM snapshots, zero write actions across three sessions",
+   "file_type": "concept",
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": "§12",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-04"
+  }
+ ],
+ "edges": [
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_overview",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_post_only_writes",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_role_roster",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_caaligner_superuser",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_notification_counters",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_route_map",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_white_label_logins",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_api_contract",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_endpoint_inventory",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_status_change_payloads",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_get_filters",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_other_write_notes",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_auth_session",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_rbac_model",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_workflow_permissions",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_case_status_machine",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_canonical_status_table",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_surface_label_maps",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_transition_guard_matrix",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_history_events",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_state_flow",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_dashboard_tiles",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_case_form",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_screen_inventory",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_erd",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_gotchas_open_questions",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_retained_gotchas",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_new_gotchas",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_g3_resolution",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_open_questions",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_casesportal_blueprint_methodology",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_canonical_status_table",
+   "target": "docs_casesportal_blueprint_case_status_machine",
+   "relation": "rationale_for",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_rbac_model",
+   "target": "docs_casesportal_blueprint_transition_guard_matrix",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_dashboard_tiles",
+   "target": "docs_casesportal_blueprint_case_status_machine",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_caaligner_superuser",
+   "target": "docs_casesportal_blueprint_rbac_model",
+   "relation": "conceptually_related_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_g3_resolution",
+   "target": "docs_recon_casesportal_app_g3_status_vocab",
+   "relation": "rationale_for",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_post_only_writes",
+   "target": "docs_recon_casesportal_app_api_reference",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_overview",
+   "target": "docs_casesportal_blueprint_post_only_writes",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_overview",
+   "target": "docs_casesportal_blueprint_route_map",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_overview",
+   "target": "docs_casesportal_blueprint_rbac_model",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_post_only_writes",
+   "target": "docs_casesportal_blueprint_status_change_payloads",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_post_only_writes",
+   "target": "docs_casesportal_blueprint_other_write_notes",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_role_roster",
+   "target": "docs_casesportal_blueprint_rbac_model",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_role_roster",
+   "target": "docs_casesportal_blueprint_notification_counters",
+   "relation": "conceptually_related_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_caaligner_superuser",
+   "target": "docs_casesportal_blueprint_transition_guard_matrix",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_caaligner_superuser",
+   "target": "docs_casesportal_blueprint_dashboard_tiles",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_notification_counters",
+   "target": "docs_casesportal_blueprint_rbac_model",
+   "relation": "conceptually_related_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_white_label_logins",
+   "target": "docs_casesportal_blueprint_route_map",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_white_label_logins",
+   "target": "docs_casesportal_blueprint_auth_session",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_api_contract",
+   "target": "docs_casesportal_blueprint_endpoint_inventory",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_api_contract",
+   "target": "docs_casesportal_blueprint_status_change_payloads",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_api_contract",
+   "target": "docs_casesportal_blueprint_get_filters",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_api_contract",
+   "target": "docs_casesportal_blueprint_other_write_notes",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_status_change_payloads",
+   "target": "docs_casesportal_blueprint_transition_guard_matrix",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_status_change_payloads",
+   "target": "docs_casesportal_blueprint_history_events",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_get_filters",
+   "target": "docs_casesportal_blueprint_case_status_machine",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_other_write_notes",
+   "target": "docs_casesportal_blueprint_workflow_permissions",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_auth_session",
+   "target": "docs_casesportal_blueprint_rbac_model",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_auth_session",
+   "target": "docs_casesportal_blueprint_endpoint_inventory",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_rbac_model",
+   "target": "docs_casesportal_blueprint_workflow_permissions",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_workflow_permissions",
+   "target": "docs_casesportal_blueprint_transition_guard_matrix",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_workflow_permissions",
+   "target": "docs_casesportal_blueprint_dashboard_tiles",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_case_status_machine",
+   "target": "docs_casesportal_blueprint_canonical_status_table",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_case_status_machine",
+   "target": "docs_casesportal_blueprint_surface_label_maps",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_case_status_machine",
+   "target": "docs_casesportal_blueprint_transition_guard_matrix",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_case_status_machine",
+   "target": "docs_casesportal_blueprint_state_flow",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_case_status_machine",
+   "target": "docs_casesportal_blueprint_history_events",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_canonical_status_table",
+   "target": "docs_casesportal_blueprint_surface_label_maps",
+   "relation": "rationale_for",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_surface_label_maps",
+   "target": "docs_casesportal_blueprint_dashboard_tiles",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_transition_guard_matrix",
+   "target": "docs_casesportal_blueprint_state_flow",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_state_flow",
+   "target": "docs_casesportal_blueprint_history_events",
+   "relation": "conceptually_related_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_history_events",
+   "target": "docs_casesportal_blueprint_status_change_payloads",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_case_form",
+   "target": "docs_casesportal_blueprint_endpoint_inventory",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_screen_inventory",
+   "target": "docs_casesportal_blueprint_route_map",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_screen_inventory",
+   "target": "docs_casesportal_blueprint_case_form",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_erd",
+   "target": "docs_casesportal_blueprint_case_form",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_retained_gotchas",
+   "target": "docs_casesportal_blueprint_new_gotchas",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_retained_gotchas",
+   "target": "docs_casesportal_blueprint_gotchas_open_questions",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_new_gotchas",
+   "target": "docs_casesportal_blueprint_gotchas_open_questions",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_g3_resolution",
+   "target": "docs_casesportal_blueprint_gotchas_open_questions",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_open_questions",
+   "target": "docs_casesportal_blueprint_gotchas_open_questions",
+   "relation": "part_of",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_new_gotchas",
+   "target": "docs_casesportal_blueprint_surface_label_maps",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_g3_resolution",
+   "target": "docs_casesportal_blueprint_dashboard_tiles",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_g3_resolution",
+   "target": "docs_casesportal_blueprint_case_status_machine",
+   "relation": "rationale_for",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_open_questions",
+   "target": "docs_casesportal_blueprint_status_change_payloads",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_open_questions",
+   "target": "docs_casesportal_blueprint_state_flow",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_open_questions",
+   "target": "docs_casesportal_blueprint_history_events",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_methodology",
+   "target": "docs_casesportal_blueprint_post_only_writes",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_methodology",
+   "target": "docs_casesportal_blueprint_endpoint_inventory",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_doc",
+   "target": "docs_recon_casesportal_app_doc",
+   "relation": "cites",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_dashboard_tiles",
+   "target": "docs_recon_casesportal_app_dashboard_tiles",
+   "relation": "semantically_similar_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_case_status_machine",
+   "target": "docs_recon_casesportal_app_status_enum",
+   "relation": "semantically_similar_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_route_map",
+   "target": "docs_recon_casesportal_app_screen_inventory",
+   "relation": "semantically_similar_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_erd",
+   "target": "docs_recon_casesportal_app_data_model",
+   "relation": "semantically_similar_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_case_form",
+   "target": "docs_recon_casesportal_app_case_form_spec",
+   "relation": "semantically_similar_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_retained_gotchas",
+   "target": "docs_recon_casesportal_app_gotchas",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_workflow_permissions",
+   "target": "docs_recon_casesportal_app_workflow_transition_permissions",
+   "relation": "semantically_similar_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_auth_session",
+   "target": "docs_recon_casesportal_app_session_payload",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_endpoint_inventory",
+   "target": "docs_recon_casesportal_app_api_reference",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_screen_inventory",
+   "target": "docs_recon_casesportal_app_screen_details",
+   "relation": "semantically_similar_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_casesportal_blueprint_methodology",
+   "target": "docs_recon_casesportal_app_methodology",
+   "relation": "semantically_similar_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md",
+   "source_location": null,
+   "weight": 1.0
+  }
+ ],
+ "hyperedges": [
+  {
+   "id": "casesportal_status_machine_parts",
+   "label": "CasesPortal status machine specification",
+   "nodes": [
+    "docs_casesportal_blueprint_case_status_machine",
+    "docs_casesportal_blueprint_canonical_status_table",
+    "docs_casesportal_blueprint_surface_label_maps",
+    "docs_casesportal_blueprint_transition_guard_matrix",
+    "docs_casesportal_blueprint_state_flow",
+    "docs_casesportal_blueprint_history_events",
+    "docs_casesportal_blueprint_dashboard_tiles",
+    "docs_casesportal_blueprint_g3_resolution"
+   ],
+   "relation": "form",
+   "confidence": "INFERRED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md"
+  },
+  {
+   "id": "clearalignershub_rebuild_docs",
+   "label": "ClearAlignersHub rebuild documentation set",
+   "nodes": [
+    "docs_casesportal_blueprint_doc",
+    "docs_recon_casesportal_app_doc"
+   ],
+   "relation": "form",
+   "confidence": "INFERRED",
+   "confidence_score": 1.0,
+   "source_file": "docs/CASESPORTAL-BLUEPRINT.md"
+  }
+ ]
+}

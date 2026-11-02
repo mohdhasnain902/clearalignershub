@@ -1,0 +1,1 @@
+{"nodes": [{"id": "image_dashboard_screenshot", "label": "Dashboard Screenshot", "file_type": "image", "source_file": "p.jpeg"}], "edges": [{"source": "image_dashboard_screenshot", "target": "docs_recon_casesportal_app", "relation": "references", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "p.jpeg"}], "hyperedges": []}

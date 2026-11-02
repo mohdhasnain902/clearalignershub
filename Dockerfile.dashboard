@@ -1,0 +1,40 @@
+# =============================================================================
+# ClearAlignersHub — Dashboard Dockerfile (Multi-stage)
+# Stage 1: Build React + Vite app
+# Stage 2: Serve static files via nginx with API proxy to backend
+# =============================================================================
+
+# -------------------------------------------------
+# Stage 1: Build
+# -------------------------------------------------
+FROM node:20-alpine AS builder
+
+WORKDIR /app/dashboard
+
+# Copy package files for layer caching
+COPY portal/dashboard/package.json portal/dashboard/package-lock.json ./
+RUN npm ci
+
+# Copy source code
+COPY portal/dashboard/ ./
+
+# Build the app (TypeScript check + Vite build)
+ENV VITE_API_BASE_URL=/api
+RUN npm run build
+
+# -------------------------------------------------
+# Stage 2: Runtime (nginx serves static + proxies /api to backend)
+# -------------------------------------------------
+FROM nginx:alpine AS runner
+
+# Copy built static assets
+COPY --from=builder /app/dashboard/dist /usr/share/nginx/html
+
+# Copy nginx config with API proxy to backend
+COPY portal/dashboard/nginx.conf /etc/nginx/conf.d/default.conf
+
+# Expose port 80
+EXPOSE 80
+
+# Start nginx
+CMD ["nginx", "-g", "daemon off;"]

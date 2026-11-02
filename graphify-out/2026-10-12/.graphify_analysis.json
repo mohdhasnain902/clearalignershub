@@ -1,0 +1,3075 @@
+{
+  "communities": {
+    "0": [
+      "docs_casesportal_blueprint_api_contract",
+      "docs_casesportal_blueprint_auth_session",
+      "docs_casesportal_blueprint_caaligner_superuser",
+      "docs_casesportal_blueprint_canonical_status_table",
+      "docs_casesportal_blueprint_case_form",
+      "docs_casesportal_blueprint_case_status_machine",
+      "docs_casesportal_blueprint_dashboard_tiles",
+      "docs_casesportal_blueprint_doc",
+      "docs_casesportal_blueprint_endpoint_inventory",
+      "docs_casesportal_blueprint_erd",
+      "docs_casesportal_blueprint_g3_resolution",
+      "docs_casesportal_blueprint_get_filters",
+      "docs_casesportal_blueprint_gotchas_open_questions",
+      "docs_casesportal_blueprint_history_events",
+      "docs_casesportal_blueprint_methodology",
+      "docs_casesportal_blueprint_new_gotchas",
+      "docs_casesportal_blueprint_notification_counters",
+      "docs_casesportal_blueprint_open_questions",
+      "docs_casesportal_blueprint_other_write_notes",
+      "docs_casesportal_blueprint_overview",
+      "docs_casesportal_blueprint_post_only_writes",
+      "docs_casesportal_blueprint_rbac_model",
+      "docs_casesportal_blueprint_retained_gotchas",
+      "docs_casesportal_blueprint_role_roster",
+      "docs_casesportal_blueprint_route_map",
+      "docs_casesportal_blueprint_screen_inventory",
+      "docs_casesportal_blueprint_state_flow",
+      "docs_casesportal_blueprint_status_change_payloads",
+      "docs_casesportal_blueprint_surface_label_maps",
+      "docs_casesportal_blueprint_transition_guard_matrix",
+      "docs_casesportal_blueprint_white_label_logins",
+      "docs_casesportal_blueprint_workflow_permissions",
+      "docs_recon_casesportal_app_api_auth_user",
+      "docs_recon_casesportal_app_api_case_plans",
+      "docs_recon_casesportal_app_api_dashboard",
+      "docs_recon_casesportal_app_api_notifications",
+      "docs_recon_casesportal_app_api_patient_cases",
+      "docs_recon_casesportal_app_api_pending_approvals",
+      "docs_recon_casesportal_app_api_permissions",
+      "docs_recon_casesportal_app_api_reference",
+      "docs_recon_casesportal_app_api_roles",
+      "docs_recon_casesportal_app_api_sub_clients",
+      "docs_recon_casesportal_app_api_teams",
+      "docs_recon_casesportal_app_api_users",
+      "docs_recon_casesportal_app_auth_flow",
+      "docs_recon_casesportal_app_capture_account_role",
+      "docs_recon_casesportal_app_case_detail_sections",
+      "docs_recon_casesportal_app_case_form_spec",
+      "docs_recon_casesportal_app_case_history_row",
+      "docs_recon_casesportal_app_case_permissions",
+      "docs_recon_casesportal_app_case_plan_row",
+      "docs_recon_casesportal_app_dashboard_counters",
+      "docs_recon_casesportal_app_dashboard_tiles",
+      "docs_recon_casesportal_app_data_model",
+      "docs_recon_casesportal_app_doc",
+      "docs_recon_casesportal_app_endpoint_count_note",
+      "docs_recon_casesportal_app_file_misc_permissions",
+      "docs_recon_casesportal_app_g3_status_vocab",
+      "docs_recon_casesportal_app_gotchas",
+      "docs_recon_casesportal_app_laravel_envelope",
+      "docs_recon_casesportal_app_methodology",
+      "docs_recon_casesportal_app_notification_row",
+      "docs_recon_casesportal_app_other_enums",
+      "docs_recon_casesportal_app_overview",
+      "docs_recon_casesportal_app_patient_case_detail",
+      "docs_recon_casesportal_app_patient_case_list_row",
+      "docs_recon_casesportal_app_permission_catalog",
+      "docs_recon_casesportal_app_permission_crud_groups",
+      "docs_recon_casesportal_app_permission_observations",
+      "docs_recon_casesportal_app_response_schemas",
+      "docs_recon_casesportal_app_role_permission_team_schema",
+      "docs_recon_casesportal_app_screen_details",
+      "docs_recon_casesportal_app_screen_inventory",
+      "docs_recon_casesportal_app_screens",
+      "docs_recon_casesportal_app_session_payload",
+      "docs_recon_casesportal_app_sic_spellings",
+      "docs_recon_casesportal_app_sidebar_nav",
+      "docs_recon_casesportal_app_sole_status_writer",
+      "docs_recon_casesportal_app_standard_envelope",
+      "docs_recon_casesportal_app_status_data_usage",
+      "docs_recon_casesportal_app_status_enum",
+      "docs_recon_casesportal_app_stray_usama_permission",
+      "docs_recon_casesportal_app_sub_client_permissions",
+      "docs_recon_casesportal_app_team_permissions",
+      "docs_recon_casesportal_app_teams_list_row",
+      "docs_recon_casesportal_app_user_object",
+      "docs_recon_casesportal_app_workflow_transition_permissions",
+      "docs_recon_casesportal_app_write_contract"
+    ],
+    "1": [
+      "portal_dashboard_src_api_index",
+      "portal_dashboard_src_api_index_adminapi",
+      "portal_dashboard_src_api_index_authapi",
+      "portal_dashboard_src_api_index_case",
+      "portal_dashboard_src_api_index_casefile",
+      "portal_dashboard_src_api_index_casesapi",
+      "portal_dashboard_src_api_index_chatapi",
+      "portal_dashboard_src_api_index_conversation",
+      "portal_dashboard_src_api_index_fetcher",
+      "portal_dashboard_src_api_index_filesapi",
+      "portal_dashboard_src_api_index_message",
+      "portal_dashboard_src_api_index_paginatedcases",
+      "portal_dashboard_src_api_index_permissiontype",
+      "portal_dashboard_src_api_index_rolesapi",
+      "portal_dashboard_src_api_index_roletype",
+      "portal_dashboard_src_api_index_stats",
+      "portal_dashboard_src_api_index_usersapi",
+      "portal_dashboard_src_api_index_usertype",
+      "portal_dashboard_src_app",
+      "portal_dashboard_src_app_app",
+      "portal_dashboard_src_app_queryclient",
+      "portal_dashboard_src_components_protectedroute",
+      "portal_dashboard_src_components_protectedroute_protectedroute",
+      "portal_dashboard_src_context_authcontext",
+      "portal_dashboard_src_context_authcontext_authcontext",
+      "portal_dashboard_src_context_authcontext_authcontexttype",
+      "portal_dashboard_src_context_authcontext_authprovider",
+      "portal_dashboard_src_context_authcontext_silentrefresh",
+      "portal_dashboard_src_context_authcontext_useauth",
+      "portal_dashboard_src_context_authcontext_user",
+      "portal_dashboard_src_context_index",
+      "portal_dashboard_src_main",
+      "portal_dashboard_src_pages_admindashboard",
+      "portal_dashboard_src_pages_admindashboard_admindashboard",
+      "portal_dashboard_src_pages_allcasespage",
+      "portal_dashboard_src_pages_allcasespage_allcasespage",
+      "portal_dashboard_src_pages_casedetailpage",
+      "portal_dashboard_src_pages_casedetailpage_casedetailpage",
+      "portal_dashboard_src_pages_casedetailpage_inforow",
+      "portal_dashboard_src_pages_clientloginpage",
+      "portal_dashboard_src_pages_clientloginpage_clientloginpage",
+      "portal_dashboard_src_pages_dashboardlayout",
+      "portal_dashboard_src_pages_dashboardlayout_dashboardlayout",
+      "portal_dashboard_src_pages_index",
+      "portal_dashboard_src_pages_loginpage",
+      "portal_dashboard_src_pages_loginpage_loginpage",
+      "portal_dashboard_src_pages_registerpage",
+      "portal_dashboard_src_pages_registerpage_registerpage",
+      "portal_dashboard_src_pages_rolespage",
+      "portal_dashboard_src_pages_rolespage_rolespage",
+      "portal_dashboard_src_pages_userdashboard",
+      "portal_dashboard_src_pages_userdashboard_userdashboard",
+      "portal_dashboard_src_pages_userspage",
+      "portal_dashboard_src_pages_userspage_userspage"
+    ],
+    "2": [
+      "portal_backend_prisma_seed",
+      "portal_backend_prisma_seed_expected_role_perm_counts",
+      "portal_backend_prisma_seed_main",
+      "portal_backend_prisma_seed_permissions",
+      "portal_backend_prisma_seed_permslug",
+      "portal_backend_prisma_seed_prisma",
+      "portal_backend_prisma_seed_role_bindings",
+      "portal_backend_src_lib_filters",
+      "portal_backend_src_lib_filters_casefilters",
+      "portal_backend_src_lib_filters_clinicwhere",
+      "portal_backend_src_lib_filters_daterange",
+      "portal_backend_src_lib_filters_historyfilters",
+      "portal_backend_src_lib_filters_ins",
+      "portal_backend_src_lib_filters_intornull",
+      "portal_backend_src_lib_filters_userfilters",
+      "portal_backend_src_lib_statusmachine",
+      "portal_backend_src_lib_statusmachine_actor",
+      "portal_backend_src_lib_statusmachine_applystatuschange",
+      "portal_backend_src_lib_statusmachine_availabletransitions",
+      "portal_backend_src_lib_statusmachine_branchpasses",
+      "portal_backend_src_lib_statusmachine_cantransition",
+      "portal_backend_src_lib_statusmachine_issuperadmin",
+      "portal_backend_src_lib_statusmachine_q6_routing",
+      "portal_backend_src_lib_statusmachine_resolvestatususerid",
+      "portal_backend_src_lib_statusmachine_rolepointer",
+      "portal_backend_src_lib_statusmachine_status",
+      "portal_backend_src_lib_statusmachine_status_labels",
+      "portal_backend_src_lib_statusmachine_statuschangeresult",
+      "portal_backend_src_lib_statusmachine_statusmachineerror",
+      "portal_backend_src_lib_statusmachine_statusmachineerror_constructor",
+      "portal_backend_src_lib_statusmachine_transitiondef",
+      "portal_backend_src_lib_statusmachine_transitions",
+      "portal_backend_src_lib_statusmachine_unassigned_messages",
+      "portal_backend_src_lib_statusmachine_v_event_text",
+      "portal_backend_tests_statusmachine_test",
+      "portal_backend_tests_statusmachine_test_admin",
+      "portal_backend_tests_statusmachine_test_no_perms",
+      "portal_backend_tests_statusmachine_test_ortho",
+      "portal_backend_tests_statusmachine_test_post",
+      "portal_backend_tests_statusmachine_test_qa",
+      "portal_package_json_prisma_client"
+    ],
+    "3": [
+      "arch_auth_flow",
+      "arch_cli_layer",
+      "arch_deviations",
+      "arch_doc",
+      "arch_endpoints",
+      "arch_env",
+      "arch_permissions",
+      "arch_phases",
+      "arch_stack",
+      "arch_status_machine",
+      "arch_storage",
+      "dm_case_model",
+      "dm_case_status_user",
+      "dm_deviations",
+      "dm_doc",
+      "dm_er_diagram",
+      "dm_role_permission",
+      "dm_seed_cases",
+      "dm_seed_permissions",
+      "dm_seed_roles",
+      "dm_status_labels",
+      "dm_user_model",
+      "fp_admin_crud",
+      "fp_api_client",
+      "fp_case_detail",
+      "fp_cases_list",
+      "fp_dashboard_tiles",
+      "fp_definition_of_done",
+      "fp_doc",
+      "fp_form_a_b",
+      "fp_routes",
+      "fp_status_module",
+      "fp_ui_states",
+      "qa_api_inventory",
+      "qa_auth_session",
+      "qa_case_files",
+      "qa_deviations_register",
+      "qa_doc",
+      "qa_history",
+      "qa_label_maps",
+      "qa_schema_seed",
+      "qa_screen_gating",
+      "qa_status_exhaustive",
+      "qa_threat_model",
+      "qa_tile_roles"
+    ],
+    "4": [
+      "frontend_src_components_ui_input",
+      "frontend_src_components_ui_input_input",
+      "frontend_src_components_ui_separator",
+      "frontend_src_components_ui_separator_separator",
+      "frontend_src_components_ui_sidebar",
+      "frontend_src_components_ui_sidebar_sidebar",
+      "frontend_src_components_ui_sidebar_sidebarcontent",
+      "frontend_src_components_ui_sidebar_sidebarcontext",
+      "frontend_src_components_ui_sidebar_sidebarfooter",
+      "frontend_src_components_ui_sidebar_sidebargroup",
+      "frontend_src_components_ui_sidebar_sidebargroupaction",
+      "frontend_src_components_ui_sidebar_sidebargroupcontent",
+      "frontend_src_components_ui_sidebar_sidebargrouplabel",
+      "frontend_src_components_ui_sidebar_sidebarheader",
+      "frontend_src_components_ui_sidebar_sidebarinput",
+      "frontend_src_components_ui_sidebar_sidebarinset",
+      "frontend_src_components_ui_sidebar_sidebarmenu",
+      "frontend_src_components_ui_sidebar_sidebarmenuaction",
+      "frontend_src_components_ui_sidebar_sidebarmenubadge",
+      "frontend_src_components_ui_sidebar_sidebarmenubutton",
+      "frontend_src_components_ui_sidebar_sidebarmenubuttonvariants",
+      "frontend_src_components_ui_sidebar_sidebarmenuitem",
+      "frontend_src_components_ui_sidebar_sidebarmenuskeleton",
+      "frontend_src_components_ui_sidebar_sidebarmenusub",
+      "frontend_src_components_ui_sidebar_sidebarmenusubbutton",
+      "frontend_src_components_ui_sidebar_sidebarmenusubitem",
+      "frontend_src_components_ui_sidebar_sidebarprovider",
+      "frontend_src_components_ui_sidebar_sidebarrail",
+      "frontend_src_components_ui_sidebar_sidebarseparator",
+      "frontend_src_components_ui_sidebar_sidebartrigger",
+      "frontend_src_components_ui_sidebar_usesidebar",
+      "frontend_src_components_ui_skeleton",
+      "frontend_src_components_ui_skeleton_skeleton",
+      "frontend_src_components_ui_tooltip",
+      "frontend_src_components_ui_tooltip_tooltipcontent",
+      "frontend_src_hooks_use_mobile",
+      "frontend_src_hooks_use_mobile_useismobile"
+    ],
+    "5": [
+      "portal_landing_src_components_navlink",
+      "portal_landing_src_components_navlink_navlink",
+      "portal_landing_src_components_navlink_navlinkcompatprops",
+      "portal_landing_src_components_ui_accordion",
+      "portal_landing_src_components_ui_accordion_accordioncontent",
+      "portal_landing_src_components_ui_accordion_accordionitem",
+      "portal_landing_src_components_ui_accordion_accordiontrigger",
+      "portal_landing_src_components_ui_checkbox",
+      "portal_landing_src_components_ui_checkbox_checkbox",
+      "portal_landing_src_components_ui_hover_card",
+      "portal_landing_src_components_ui_hover_card_hovercardcontent",
+      "portal_landing_src_components_ui_input_otp",
+      "portal_landing_src_components_ui_input_otp_inputotp",
+      "portal_landing_src_components_ui_input_otp_inputotpgroup",
+      "portal_landing_src_components_ui_input_otp_inputotpseparator",
+      "portal_landing_src_components_ui_input_otp_inputotpslot",
+      "portal_landing_src_components_ui_popover",
+      "portal_landing_src_components_ui_popover_popovercontent",
+      "portal_landing_src_components_ui_progress",
+      "portal_landing_src_components_ui_progress_progress",
+      "portal_landing_src_components_ui_radio_group",
+      "portal_landing_src_components_ui_radio_group_radiogroup",
+      "portal_landing_src_components_ui_radio_group_radiogroupitem",
+      "portal_landing_src_components_ui_scroll_area",
+      "portal_landing_src_components_ui_scroll_area_scrollarea",
+      "portal_landing_src_components_ui_scroll_area_scrollbar",
+      "portal_landing_src_components_ui_slider",
+      "portal_landing_src_components_ui_slider_slider",
+      "portal_landing_src_components_ui_switch",
+      "portal_landing_src_components_ui_switch_switch",
+      "portal_landing_src_components_ui_textarea",
+      "portal_landing_src_components_ui_textarea_textarea",
+      "portal_landing_src_components_ui_textarea_textareaprops",
+      "portal_landing_src_lib_utils"
+    ],
+    "6": [
+      "portal_landing_src_components_ui_input",
+      "portal_landing_src_components_ui_input_input",
+      "portal_landing_src_components_ui_separator",
+      "portal_landing_src_components_ui_separator_separator",
+      "portal_landing_src_components_ui_sidebar",
+      "portal_landing_src_components_ui_sidebar_sidebar",
+      "portal_landing_src_components_ui_sidebar_sidebarcontent",
+      "portal_landing_src_components_ui_sidebar_sidebarcontext",
+      "portal_landing_src_components_ui_sidebar_sidebarfooter",
+      "portal_landing_src_components_ui_sidebar_sidebargroup",
+      "portal_landing_src_components_ui_sidebar_sidebargroupaction",
+      "portal_landing_src_components_ui_sidebar_sidebargroupcontent",
+      "portal_landing_src_components_ui_sidebar_sidebargrouplabel",
+      "portal_landing_src_components_ui_sidebar_sidebarheader",
+      "portal_landing_src_components_ui_sidebar_sidebarinput",
+      "portal_landing_src_components_ui_sidebar_sidebarinset",
+      "portal_landing_src_components_ui_sidebar_sidebarmenu",
+      "portal_landing_src_components_ui_sidebar_sidebarmenuaction",
+      "portal_landing_src_components_ui_sidebar_sidebarmenubadge",
+      "portal_landing_src_components_ui_sidebar_sidebarmenubutton",
+      "portal_landing_src_components_ui_sidebar_sidebarmenubuttonvariants",
+      "portal_landing_src_components_ui_sidebar_sidebarmenuitem",
+      "portal_landing_src_components_ui_sidebar_sidebarmenuskeleton",
+      "portal_landing_src_components_ui_sidebar_sidebarmenusub",
+      "portal_landing_src_components_ui_sidebar_sidebarmenusubbutton",
+      "portal_landing_src_components_ui_sidebar_sidebarmenusubitem",
+      "portal_landing_src_components_ui_sidebar_sidebarprovider",
+      "portal_landing_src_components_ui_sidebar_sidebarrail",
+      "portal_landing_src_components_ui_sidebar_sidebarseparator",
+      "portal_landing_src_components_ui_sidebar_sidebartrigger",
+      "portal_landing_src_components_ui_sidebar_usesidebar",
+      "portal_landing_src_components_ui_skeleton",
+      "portal_landing_src_components_ui_skeleton_skeleton",
+      "portal_landing_src_components_ui_tooltip",
+      "portal_landing_src_components_ui_tooltip_tooltipcontent",
+      "portal_landing_src_hooks_use_mobile",
+      "portal_landing_src_hooks_use_mobile_useismobile"
+    ],
+    "7": [
+      "portal_backend_package",
+      "portal_backend_package_name",
+      "portal_backend_package_private",
+      "portal_backend_package_type",
+      "portal_backend_package_version",
+      "portal_package_dependencies_cookie_parser",
+      "portal_package_devdependencies",
+      "portal_package_devdependencies_prisma",
+      "portal_package_devdependencies_tsx",
+      "portal_package_devdependencies_types_bcryptjs",
+      "portal_package_devdependencies_types_cookie_parser",
+      "portal_package_devdependencies_types_cors",
+      "portal_package_devdependencies_types_express",
+      "portal_package_devdependencies_types_jsonwebtoken",
+      "portal_package_devdependencies_types_multer",
+      "portal_package_devdependencies_types_nodemailer",
+      "portal_package_devdependencies_types_uuid",
+      "portal_package_devdependencies_typescript",
+      "portal_package_json_cookie_parser",
+      "portal_package_json_prisma",
+      "portal_package_json_tsx",
+      "portal_package_json_types_bcryptjs",
+      "portal_package_json_types_cookie_parser",
+      "portal_package_json_types_cors",
+      "portal_package_json_types_express",
+      "portal_package_json_types_jsonwebtoken",
+      "portal_package_json_types_multer",
+      "portal_package_json_types_nodemailer",
+      "portal_package_json_types_uuid",
+      "portal_package_json_typescript",
+      "ref_cors",
+      "ref_tsx",
+      "ref_uuid"
+    ],
+    "8": [
+      "frontend_src_components_ui_alert_dialog",
+      "frontend_src_components_ui_alert_dialog_alertdialogaction",
+      "frontend_src_components_ui_alert_dialog_alertdialogcancel",
+      "frontend_src_components_ui_alert_dialog_alertdialogcontent",
+      "frontend_src_components_ui_alert_dialog_alertdialogdescription",
+      "frontend_src_components_ui_alert_dialog_alertdialogfooter",
+      "frontend_src_components_ui_alert_dialog_alertdialogheader",
+      "frontend_src_components_ui_alert_dialog_alertdialogoverlay",
+      "frontend_src_components_ui_alert_dialog_alertdialogtitle",
+      "frontend_src_components_ui_button",
+      "frontend_src_components_ui_button_button",
+      "frontend_src_components_ui_button_buttonprops",
+      "frontend_src_components_ui_button_buttonvariants",
+      "frontend_src_components_ui_calendar",
+      "frontend_src_components_ui_calendar_calendar",
+      "frontend_src_components_ui_calendar_calendarprops",
+      "frontend_src_components_ui_carousel",
+      "frontend_src_components_ui_carousel_carousel",
+      "frontend_src_components_ui_carousel_carouselapi",
+      "frontend_src_components_ui_carousel_carouselcontent",
+      "frontend_src_components_ui_carousel_carouselcontext",
+      "frontend_src_components_ui_carousel_carouselcontextprops",
+      "frontend_src_components_ui_carousel_carouselitem",
+      "frontend_src_components_ui_carousel_carouselnext",
+      "frontend_src_components_ui_carousel_carouseloptions",
+      "frontend_src_components_ui_carousel_carouselplugin",
+      "frontend_src_components_ui_carousel_carouselprevious",
+      "frontend_src_components_ui_carousel_carouselprops",
+      "frontend_src_components_ui_carousel_usecarousel",
+      "frontend_src_components_ui_carousel_usecarouselparameters"
+    ],
+    "9": [
+      "portal_landing_src_components_ui_alert_dialog",
+      "portal_landing_src_components_ui_alert_dialog_alertdialogaction",
+      "portal_landing_src_components_ui_alert_dialog_alertdialogcancel",
+      "portal_landing_src_components_ui_alert_dialog_alertdialogcontent",
+      "portal_landing_src_components_ui_alert_dialog_alertdialogdescription",
+      "portal_landing_src_components_ui_alert_dialog_alertdialogfooter",
+      "portal_landing_src_components_ui_alert_dialog_alertdialogheader",
+      "portal_landing_src_components_ui_alert_dialog_alertdialogoverlay",
+      "portal_landing_src_components_ui_alert_dialog_alertdialogtitle",
+      "portal_landing_src_components_ui_button",
+      "portal_landing_src_components_ui_button_button",
+      "portal_landing_src_components_ui_button_buttonprops",
+      "portal_landing_src_components_ui_button_buttonvariants",
+      "portal_landing_src_components_ui_calendar",
+      "portal_landing_src_components_ui_calendar_calendar",
+      "portal_landing_src_components_ui_calendar_calendarprops",
+      "portal_landing_src_components_ui_drawer",
+      "portal_landing_src_components_ui_drawer_drawer",
+      "portal_landing_src_components_ui_drawer_drawercontent",
+      "portal_landing_src_components_ui_drawer_drawerdescription",
+      "portal_landing_src_components_ui_drawer_drawerfooter",
+      "portal_landing_src_components_ui_drawer_drawerheader",
+      "portal_landing_src_components_ui_drawer_draweroverlay",
+      "portal_landing_src_components_ui_drawer_drawertitle",
+      "portal_landing_src_components_ui_pagination",
+      "portal_landing_src_components_ui_pagination_pagination",
+      "portal_landing_src_components_ui_pagination_paginationcontent",
+      "portal_landing_src_components_ui_pagination_paginationellipsis",
+      "portal_landing_src_components_ui_pagination_paginationitem",
+      "portal_landing_src_components_ui_pagination_paginationlink",
+      "portal_landing_src_components_ui_pagination_paginationlinkprops",
+      "portal_landing_src_components_ui_pagination_paginationnext",
+      "portal_landing_src_components_ui_pagination_paginationprevious",
+      "portal_landing_src_components_ui_resizable",
+      "portal_landing_src_components_ui_resizable_resizablehandle",
+      "portal_landing_src_components_ui_resizable_resizablepanelgroup",
+      "portal_landing_src_lib_utils_cn"
+    ],
+    "10": [
+      "frontend_src_components_ui_toast",
+      "frontend_src_components_ui_toast_toast",
+      "frontend_src_components_ui_toast_toastaction",
+      "frontend_src_components_ui_toast_toastactionelement",
+      "frontend_src_components_ui_toast_toastclose",
+      "frontend_src_components_ui_toast_toastdescription",
+      "frontend_src_components_ui_toast_toastprops",
+      "frontend_src_components_ui_toast_toasttitle",
+      "frontend_src_components_ui_toast_toastvariants",
+      "frontend_src_components_ui_toast_toastviewport",
+      "frontend_src_components_ui_toaster",
+      "frontend_src_components_ui_toaster_toaster",
+      "frontend_src_components_ui_use_toast",
+      "frontend_src_hooks_use_toast",
+      "frontend_src_hooks_use_toast_action",
+      "frontend_src_hooks_use_toast_actiontype",
+      "frontend_src_hooks_use_toast_actiontypes",
+      "frontend_src_hooks_use_toast_addtoremovequeue",
+      "frontend_src_hooks_use_toast_dispatch",
+      "frontend_src_hooks_use_toast_genid",
+      "frontend_src_hooks_use_toast_listeners",
+      "frontend_src_hooks_use_toast_memorystate",
+      "frontend_src_hooks_use_toast_reducer",
+      "frontend_src_hooks_use_toast_state",
+      "frontend_src_hooks_use_toast_toast",
+      "frontend_src_hooks_use_toast_toastertoast",
+      "frontend_src_hooks_use_toast_toasttimeouts",
+      "frontend_src_hooks_use_toast_usetoast"
+    ],
+    "11": [
+      "portal_src_index",
+      "portal_src_index_app",
+      "portal_src_index_prisma",
+      "portal_src_middleware_errorhandler",
+      "portal_src_middleware_errorhandler_errorhandler",
+      "portal_src_routes_admin",
+      "portal_src_routes_admin_gettransporter",
+      "portal_src_routes_admin_router",
+      "portal_src_routes_auth",
+      "portal_src_routes_auth_router",
+      "portal_src_routes_cases",
+      "portal_src_routes_cases_createcaseschema",
+      "portal_src_routes_cases_router",
+      "portal_src_routes_chat",
+      "portal_src_routes_chat_router",
+      "portal_src_routes_files",
+      "portal_src_routes_files_router",
+      "portal_src_routes_files_storage",
+      "portal_src_routes_files_upload",
+      "portal_src_utils_auth",
+      "portal_src_utils_auth_adminmiddleware",
+      "portal_src_utils_auth_authmiddleware",
+      "portal_src_utils_auth_authrequest",
+      "portal_src_utils_auth_authuser",
+      "portal_src_utils_auth_generateaccesstoken",
+      "portal_src_utils_auth_generaterefreshtoken",
+      "portal_src_utils_auth_verifyaccesstoken",
+      "portal_src_utils_auth_verifyrefreshtoken"
+    ],
+    "12": [
+      "frontend_tsconfig_app",
+      "frontend_tsconfig_app_compileroptions",
+      "frontend_tsconfig_app_compileroptions_allowimportingtsextensions",
+      "frontend_tsconfig_app_compileroptions_isolatedmodules",
+      "frontend_tsconfig_app_compileroptions_jsx",
+      "frontend_tsconfig_app_compileroptions_lib",
+      "frontend_tsconfig_app_compileroptions_module",
+      "frontend_tsconfig_app_compileroptions_moduledetection",
+      "frontend_tsconfig_app_compileroptions_moduleresolution",
+      "frontend_tsconfig_app_compileroptions_noemit",
+      "frontend_tsconfig_app_compileroptions_nofallthroughcasesinswitch",
+      "frontend_tsconfig_app_compileroptions_noimplicitany",
+      "frontend_tsconfig_app_compileroptions_nounusedlocals",
+      "frontend_tsconfig_app_compileroptions_nounusedparameters",
+      "frontend_tsconfig_app_compileroptions_paths",
+      "frontend_tsconfig_app_compileroptions_skiplibcheck",
+      "frontend_tsconfig_app_compileroptions_strict",
+      "frontend_tsconfig_app_compileroptions_target",
+      "frontend_tsconfig_app_compileroptions_types",
+      "frontend_tsconfig_app_compileroptions_usedefineforclassfields",
+      "frontend_tsconfig_app_include",
+      "frontend_tsconfig_app_json_ref_dom",
+      "frontend_tsconfig_app_json_ref_dom_iterable",
+      "frontend_tsconfig_app_json_ref_es2020",
+      "frontend_tsconfig_app_json_ref_src",
+      "frontend_tsconfig_app_json_ref_vitest_globals"
+    ],
+    "13": [
+      "portal_landing_tsconfig_app",
+      "portal_landing_tsconfig_app_compileroptions",
+      "portal_landing_tsconfig_app_compileroptions_allowimportingtsextensions",
+      "portal_landing_tsconfig_app_compileroptions_isolatedmodules",
+      "portal_landing_tsconfig_app_compileroptions_jsx",
+      "portal_landing_tsconfig_app_compileroptions_lib",
+      "portal_landing_tsconfig_app_compileroptions_module",
+      "portal_landing_tsconfig_app_compileroptions_moduledetection",
+      "portal_landing_tsconfig_app_compileroptions_moduleresolution",
+      "portal_landing_tsconfig_app_compileroptions_noemit",
+      "portal_landing_tsconfig_app_compileroptions_nofallthroughcasesinswitch",
+      "portal_landing_tsconfig_app_compileroptions_noimplicitany",
+      "portal_landing_tsconfig_app_compileroptions_nounusedlocals",
+      "portal_landing_tsconfig_app_compileroptions_nounusedparameters",
+      "portal_landing_tsconfig_app_compileroptions_paths",
+      "portal_landing_tsconfig_app_compileroptions_skiplibcheck",
+      "portal_landing_tsconfig_app_compileroptions_strict",
+      "portal_landing_tsconfig_app_compileroptions_target",
+      "portal_landing_tsconfig_app_compileroptions_types",
+      "portal_landing_tsconfig_app_compileroptions_usedefineforclassfields",
+      "portal_landing_tsconfig_app_include",
+      "portal_landing_tsconfig_app_json_ref_dom",
+      "portal_landing_tsconfig_app_json_ref_dom_iterable",
+      "portal_landing_tsconfig_app_json_ref_es2020",
+      "portal_landing_tsconfig_app_json_ref_src",
+      "portal_landing_tsconfig_app_json_ref_vitest_globals"
+    ],
+    "14": [
+      "portal_dashboard_tsconfig",
+      "portal_dashboard_tsconfig_compileroptions",
+      "portal_dashboard_tsconfig_compileroptions_allowimportingtsextensions",
+      "portal_dashboard_tsconfig_compileroptions_baseurl",
+      "portal_dashboard_tsconfig_compileroptions_isolatedmodules",
+      "portal_dashboard_tsconfig_compileroptions_jsx",
+      "portal_dashboard_tsconfig_compileroptions_lib",
+      "portal_dashboard_tsconfig_compileroptions_module",
+      "portal_dashboard_tsconfig_compileroptions_moduledetection",
+      "portal_dashboard_tsconfig_compileroptions_moduleresolution",
+      "portal_dashboard_tsconfig_compileroptions_noemit",
+      "portal_dashboard_tsconfig_compileroptions_nofallthroughcasesinswitch",
+      "portal_dashboard_tsconfig_compileroptions_nouncheckedsideeffectimports",
+      "portal_dashboard_tsconfig_compileroptions_nounusedlocals",
+      "portal_dashboard_tsconfig_compileroptions_nounusedparameters",
+      "portal_dashboard_tsconfig_compileroptions_paths",
+      "portal_dashboard_tsconfig_compileroptions_skiplibcheck",
+      "portal_dashboard_tsconfig_compileroptions_strict",
+      "portal_dashboard_tsconfig_compileroptions_target",
+      "portal_dashboard_tsconfig_compileroptions_usedefineforclassfields",
+      "portal_dashboard_tsconfig_include",
+      "portal_dashboard_tsconfig_json_ref_dom",
+      "portal_dashboard_tsconfig_json_ref_dom_iterable",
+      "portal_dashboard_tsconfig_json_ref_src",
+      "ref_es2022"
+    ],
+    "15": [
+      "portal_backend_src_index",
+      "portal_backend_src_lib_crud_iso",
+      "portal_backend_src_lib_prisma",
+      "portal_backend_src_lib_prisma_prisma",
+      "portal_backend_src_routes_auth_authrouter",
+      "portal_backend_src_routes_permissions",
+      "portal_backend_src_routes_permissions_body",
+      "portal_backend_src_routes_permissions_permissionjson",
+      "portal_backend_src_routes_permissions_permissionsrouter",
+      "portal_backend_src_routes_roles",
+      "portal_backend_src_routes_roles_body",
+      "portal_backend_src_routes_roles_rolejson",
+      "portal_backend_src_routes_roles_rolesrouter",
+      "portal_backend_src_routes_subclients",
+      "portal_backend_src_routes_subclients_body",
+      "portal_backend_src_routes_subclients_subclientjson",
+      "portal_backend_src_routes_subclients_subclientsrouter",
+      "portal_backend_src_routes_teams_teamextrasrouter",
+      "portal_backend_src_routes_teams_teamjson",
+      "portal_backend_src_routes_teams_teamsrouter",
+      "portal_backend_src_routes_users_usersrouter",
+      "ref_node_url",
+      "ref_zod"
+    ],
+    "16": [
+      "portal_backend_src_lib_crud",
+      "portal_backend_src_lib_crud_activematch",
+      "portal_backend_src_lib_crud_assertunique",
+      "portal_backend_src_lib_crud_crudconfig",
+      "portal_backend_src_lib_crud_crudrouter",
+      "portal_backend_src_lib_crud_delegate",
+      "portal_backend_src_lib_envelope",
+      "portal_backend_src_lib_envelope_asynchandler",
+      "portal_backend_src_lib_envelope_fail",
+      "portal_backend_src_lib_envelope_ok",
+      "portal_backend_src_lib_paginate",
+      "portal_backend_src_lib_paginate_pageparams",
+      "portal_backend_src_lib_paginate_paginate",
+      "portal_backend_src_lib_paginate_paginator",
+      "portal_backend_src_lib_paginate_parsepage",
+      "portal_backend_src_middleware_rbac",
+      "portal_backend_src_middleware_rbac_requirepermission",
+      "portal_backend_src_middleware_rbac_requirerole",
+      "portal_backend_src_routes_auth_passwordupdatehandler",
+      "portal_backend_src_routes_teams",
+      "portal_backend_src_routes_teams_body",
+      "portal_backend_src_routes_teams_membershipbody",
+      "ref_express"
+    ],
+    "17": [
+      "frontend_index_brand_identity",
+      "frontend_index_doc",
+      "frontend_index_medicalbusiness_schema",
+      "frontend_index_seo_metadata",
+      "frontend_public_robots_doc",
+      "frontend_public_robots_sitemap",
+      "portal_dashboard_index_app_title",
+      "portal_dashboard_index_doc",
+      "portal_implementation_log_doc",
+      "portal_implementation_log_rbac_steps",
+      "portal_implementation_log_seed_counts",
+      "portal_implementation_log_theme_rebrand",
+      "portal_implementation_log_unanalyzed_screenshots",
+      "portal_landing_index_brand_assets",
+      "portal_landing_index_doc",
+      "portal_landing_index_value_props",
+      "portal_landing_public_robots_allowlist",
+      "portal_landing_public_robots_doc",
+      "portal_landing_readme_doc",
+      "portal_landing_readme_purpose"
+    ],
+    "18": [
+      "frontend_src_components_ui_breadcrumb",
+      "frontend_src_components_ui_breadcrumb_breadcrumb",
+      "frontend_src_components_ui_breadcrumb_breadcrumbellipsis",
+      "frontend_src_components_ui_breadcrumb_breadcrumbitem",
+      "frontend_src_components_ui_breadcrumb_breadcrumblink",
+      "frontend_src_components_ui_breadcrumb_breadcrumblist",
+      "frontend_src_components_ui_breadcrumb_breadcrumbpage",
+      "frontend_src_components_ui_breadcrumb_breadcrumbseparator",
+      "frontend_src_components_ui_drawer",
+      "frontend_src_components_ui_drawer_drawer",
+      "frontend_src_components_ui_drawer_drawercontent",
+      "frontend_src_components_ui_drawer_drawerdescription",
+      "frontend_src_components_ui_drawer_drawerfooter",
+      "frontend_src_components_ui_drawer_drawerheader",
+      "frontend_src_components_ui_drawer_draweroverlay",
+      "frontend_src_components_ui_drawer_drawertitle",
+      "frontend_src_components_ui_pagination",
+      "frontend_src_components_ui_pagination_pagination",
+      "frontend_src_components_ui_pagination_paginationcontent",
+      "frontend_src_components_ui_pagination_paginationellipsis",
+      "frontend_src_components_ui_pagination_paginationitem",
+      "frontend_src_components_ui_pagination_paginationlink",
+      "frontend_src_components_ui_pagination_paginationlinkprops",
+      "frontend_src_components_ui_pagination_paginationnext",
+      "frontend_src_components_ui_pagination_paginationprevious",
+      "frontend_src_components_ui_resizable",
+      "frontend_src_components_ui_resizable_resizablehandle",
+      "frontend_src_components_ui_resizable_resizablepanelgroup",
+      "frontend_src_lib_utils_cn"
+    ],
+    "19": [
+      "node_http",
+      "portal_backend_src_index_createapp",
+      "portal_backend_tests_auth_test",
+      "portal_backend_tests_auth_test_authed",
+      "portal_backend_tests_auth_test_createuser",
+      "portal_backend_tests_auth_test_inactive_user",
+      "portal_backend_tests_auth_test_login",
+      "portal_backend_tests_auth_test_rl_user",
+      "portal_backend_tests_auth_test_user",
+      "portal_backend_tests_crud_test",
+      "portal_backend_tests_crud_test_admin",
+      "portal_backend_tests_crud_test_call",
+      "portal_backend_tests_crud_test_createuser",
+      "portal_backend_tests_crud_test_j",
+      "portal_backend_tests_crud_test_limited",
+      "portal_backend_tests_crud_test_login",
+      "portal_backend_tests_crud_test_wipefixtures",
+      "portal_package_json_bcryptjs",
+      "ref_node_assert",
+      "ref_node_test"
+    ],
+    "20": [
+      "frontend_src_components_sections_casegalleryteaser",
+      "frontend_src_components_sections_casegalleryteaser_casegalleryteaser",
+      "frontend_src_components_sections_ctabanner",
+      "frontend_src_components_sections_ctabanner_ctabanner",
+      "frontend_src_components_sections_hero",
+      "frontend_src_components_sections_hero_hero",
+      "frontend_src_components_sections_howitworksteaser",
+      "frontend_src_components_sections_howitworksteaser_howitworksteaser",
+      "frontend_src_components_sections_howitworksteaser_steps",
+      "frontend_src_components_sections_servicesgrid",
+      "frontend_src_components_sections_servicesgrid_services",
+      "frontend_src_components_sections_servicesgrid_servicesgrid",
+      "frontend_src_components_sections_testimonials",
+      "frontend_src_components_sections_testimonials_testimonials",
+      "frontend_src_components_ui_scrollreveal",
+      "frontend_src_components_ui_scrollreveal_props",
+      "frontend_src_components_ui_scrollreveal_scrollreveal",
+      "frontend_src_pages_index",
+      "frontend_src_pages_index_index"
+    ],
+    "21": [
+      "portal_backend_src_lib_userjson",
+      "portal_backend_src_lib_userjson_computeusercounts",
+      "portal_backend_src_lib_userjson_involved",
+      "portal_backend_src_lib_userjson_iso",
+      "portal_backend_src_lib_userjson_usercounts",
+      "portal_backend_src_lib_userjson_userjson",
+      "portal_backend_src_lib_userjson_userrow",
+      "portal_backend_src_routes_auth_bootstrappayload",
+      "portal_backend_src_routes_users",
+      "portal_backend_src_routes_users_basefields",
+      "portal_backend_src_routes_users_fulluserjson",
+      "portal_backend_src_routes_users_listrow",
+      "portal_backend_src_routes_users_permslugsof",
+      "portal_backend_src_routes_users_rolebrief",
+      "portal_backend_src_routes_users_rowinclude",
+      "portal_backend_src_routes_users_storeschema",
+      "portal_backend_src_routes_users_synclinks",
+      "portal_backend_src_routes_users_teambrief",
+      "portal_backend_src_routes_users_updateschema"
+    ],
+    "22": [
+      "portal_dashboard_package_dependencies",
+      "portal_dashboard_package_dependencies_class_variance_authority",
+      "portal_dashboard_package_dependencies_clsx",
+      "portal_dashboard_package_dependencies_date_fns",
+      "portal_dashboard_package_dependencies_radix_ui_react_label",
+      "portal_dashboard_package_dependencies_radix_ui_react_select",
+      "portal_dashboard_package_dependencies_react",
+      "portal_dashboard_package_dependencies_react_hook_form",
+      "portal_dashboard_package_dependencies_tailwind_merge",
+      "portal_dashboard_package_dependencies_tailwindcss_vite",
+      "portal_dashboard_package_json_class_variance_authority",
+      "portal_dashboard_package_json_clsx",
+      "portal_dashboard_package_json_date_fns",
+      "portal_dashboard_package_json_radix_ui_react_label",
+      "portal_dashboard_package_json_radix_ui_react_select",
+      "portal_dashboard_package_json_react",
+      "portal_dashboard_package_json_react_hook_form",
+      "portal_dashboard_package_json_tailwind_merge",
+      "tailwindcss_vite"
+    ],
+    "23": [
+      "portal_dashboard_package_devdependencies",
+      "portal_dashboard_package_devdependencies_autoprefixer",
+      "portal_dashboard_package_devdependencies_postcss",
+      "portal_dashboard_package_devdependencies_tailwindcss",
+      "portal_dashboard_package_devdependencies_types_node",
+      "portal_dashboard_package_devdependencies_types_react",
+      "portal_dashboard_package_devdependencies_types_react_dom",
+      "portal_dashboard_package_devdependencies_typescript",
+      "portal_dashboard_package_devdependencies_vite",
+      "portal_dashboard_package_devdependencies_vitejs_plugin_react_swc",
+      "portal_dashboard_package_json_autoprefixer",
+      "portal_dashboard_package_json_postcss",
+      "portal_dashboard_package_json_tailwindcss",
+      "portal_dashboard_package_json_types_node",
+      "portal_dashboard_package_json_types_react",
+      "portal_dashboard_package_json_types_react_dom",
+      "portal_dashboard_package_json_typescript",
+      "portal_dashboard_package_json_vite",
+      "portal_dashboard_package_json_vitejs_plugin_react_swc"
+    ],
+    "24": [
+      "express",
+      "portal_backend_src_lib_ratelimit",
+      "portal_backend_src_lib_ratelimit_buckets",
+      "portal_backend_src_lib_ratelimit_clearloginfailures",
+      "portal_backend_src_lib_ratelimit_entry",
+      "portal_backend_src_lib_ratelimit_isloginblocked",
+      "portal_backend_src_lib_ratelimit_key",
+      "portal_backend_src_lib_ratelimit_recordloginfailure",
+      "portal_backend_src_lib_ratelimit_resetloginratelimiter",
+      "portal_backend_src_routes_auth",
+      "portal_backend_src_routes_auth_allowed_image",
+      "portal_backend_src_routes_auth_loginschema",
+      "portal_backend_src_routes_auth_passwordschema",
+      "portal_backend_src_routes_auth_profile_dir",
+      "portal_backend_src_routes_auth_upload",
+      "ref_node_crypto",
+      "ref_node_fs",
+      "ref_node_path"
+    ],
+    "25": [
+      "frontend_src_components_layout_footer",
+      "frontend_src_components_layout_footer_footer",
+      "frontend_src_components_layout_navbar",
+      "frontend_src_components_layout_navbar_navbar",
+      "frontend_src_components_layout_navbar_navlinks",
+      "frontend_src_pages_contact",
+      "frontend_src_pages_contact_contact",
+      "frontend_src_pages_contact_formdata",
+      "frontend_src_pages_contact_schema",
+      "frontend_src_pages_notfound",
+      "frontend_src_pages_notfound_helpfullinks",
+      "frontend_src_pages_notfound_notfound",
+      "frontend_src_pages_pricing",
+      "frontend_src_pages_pricing_faqs",
+      "frontend_src_pages_pricing_pricing",
+      "frontend_src_pages_pricing_tiers",
+      "frontend_src_pages_services",
+      "frontend_src_pages_services_services"
+    ],
+    "26": [
+      "frontend_src_components_ui_command",
+      "frontend_src_components_ui_command_command",
+      "frontend_src_components_ui_command_commanddialog",
+      "frontend_src_components_ui_command_commanddialogprops",
+      "frontend_src_components_ui_command_commandempty",
+      "frontend_src_components_ui_command_commandgroup",
+      "frontend_src_components_ui_command_commandinput",
+      "frontend_src_components_ui_command_commanditem",
+      "frontend_src_components_ui_command_commandlist",
+      "frontend_src_components_ui_command_commandseparator",
+      "frontend_src_components_ui_command_commandshortcut",
+      "frontend_src_components_ui_dialog",
+      "frontend_src_components_ui_dialog_dialogcontent",
+      "frontend_src_components_ui_dialog_dialogdescription",
+      "frontend_src_components_ui_dialog_dialogfooter",
+      "frontend_src_components_ui_dialog_dialogheader",
+      "frontend_src_components_ui_dialog_dialogoverlay",
+      "frontend_src_components_ui_dialog_dialogtitle"
+    ],
+    "27": [
+      "frontend_tsconfig_node",
+      "frontend_tsconfig_node_compileroptions",
+      "frontend_tsconfig_node_compileroptions_allowimportingtsextensions",
+      "frontend_tsconfig_node_compileroptions_isolatedmodules",
+      "frontend_tsconfig_node_compileroptions_lib",
+      "frontend_tsconfig_node_compileroptions_module",
+      "frontend_tsconfig_node_compileroptions_moduledetection",
+      "frontend_tsconfig_node_compileroptions_moduleresolution",
+      "frontend_tsconfig_node_compileroptions_noemit",
+      "frontend_tsconfig_node_compileroptions_nofallthroughcasesinswitch",
+      "frontend_tsconfig_node_compileroptions_nounusedlocals",
+      "frontend_tsconfig_node_compileroptions_nounusedparameters",
+      "frontend_tsconfig_node_compileroptions_skiplibcheck",
+      "frontend_tsconfig_node_compileroptions_strict",
+      "frontend_tsconfig_node_compileroptions_target",
+      "frontend_tsconfig_node_include",
+      "frontend_tsconfig_node_json_ref_es2023",
+      "frontend_tsconfig_node_json_ref_vite_config_ts"
+    ],
+    "28": [
+      "portal_api_admin_endpoints",
+      "portal_api_auth_endpoints",
+      "portal_api_case_endpoints",
+      "portal_api_chat_endpoints",
+      "portal_api_cookie_auth_rationale",
+      "portal_api_doc",
+      "portal_api_file_endpoints",
+      "portal_deployment_doc",
+      "portal_deployment_env_config",
+      "portal_deployment_nginx_topology",
+      "portal_deployment_pm2_process_manager",
+      "portal_deployment_postgres_setup",
+      "portal_deployment_ssl_certbot",
+      "portal_readme_default_seed_users",
+      "portal_readme_doc",
+      "portal_readme_project_structure",
+      "portal_readme_stack",
+      "portal_readme_three_roles"
+    ],
+    "29": [
+      "portal_backend_tsconfig",
+      "portal_backend_tsconfig_compileroptions",
+      "portal_backend_tsconfig_compileroptions_allowsyntheticdefaultimports",
+      "portal_backend_tsconfig_compileroptions_declaration",
+      "portal_backend_tsconfig_compileroptions_esmoduleinterop",
+      "portal_backend_tsconfig_compileroptions_module",
+      "portal_backend_tsconfig_compileroptions_moduleresolution",
+      "portal_backend_tsconfig_compileroptions_outdir",
+      "portal_backend_tsconfig_compileroptions_resolvejsonmodule",
+      "portal_backend_tsconfig_compileroptions_rootdir",
+      "portal_backend_tsconfig_compileroptions_skiplibcheck",
+      "portal_backend_tsconfig_compileroptions_strict",
+      "portal_backend_tsconfig_compileroptions_target",
+      "portal_backend_tsconfig_exclude",
+      "portal_backend_tsconfig_include",
+      "portal_backend_tsconfig_json_ref_dist",
+      "portal_backend_tsconfig_json_ref_node_modules",
+      "portal_backend_tsconfig_json_ref_src"
+    ],
+    "30": [
+      "portal_landing_src_components_ui_command",
+      "portal_landing_src_components_ui_command_command",
+      "portal_landing_src_components_ui_command_commanddialog",
+      "portal_landing_src_components_ui_command_commanddialogprops",
+      "portal_landing_src_components_ui_command_commandempty",
+      "portal_landing_src_components_ui_command_commandgroup",
+      "portal_landing_src_components_ui_command_commandinput",
+      "portal_landing_src_components_ui_command_commanditem",
+      "portal_landing_src_components_ui_command_commandlist",
+      "portal_landing_src_components_ui_command_commandseparator",
+      "portal_landing_src_components_ui_command_commandshortcut",
+      "portal_landing_src_components_ui_dialog",
+      "portal_landing_src_components_ui_dialog_dialogcontent",
+      "portal_landing_src_components_ui_dialog_dialogdescription",
+      "portal_landing_src_components_ui_dialog_dialogfooter",
+      "portal_landing_src_components_ui_dialog_dialogheader",
+      "portal_landing_src_components_ui_dialog_dialogoverlay",
+      "portal_landing_src_components_ui_dialog_dialogtitle"
+    ],
+    "31": [
+      "portal_landing_tsconfig_node",
+      "portal_landing_tsconfig_node_compileroptions",
+      "portal_landing_tsconfig_node_compileroptions_allowimportingtsextensions",
+      "portal_landing_tsconfig_node_compileroptions_isolatedmodules",
+      "portal_landing_tsconfig_node_compileroptions_lib",
+      "portal_landing_tsconfig_node_compileroptions_module",
+      "portal_landing_tsconfig_node_compileroptions_moduledetection",
+      "portal_landing_tsconfig_node_compileroptions_moduleresolution",
+      "portal_landing_tsconfig_node_compileroptions_noemit",
+      "portal_landing_tsconfig_node_compileroptions_nofallthroughcasesinswitch",
+      "portal_landing_tsconfig_node_compileroptions_nounusedlocals",
+      "portal_landing_tsconfig_node_compileroptions_nounusedparameters",
+      "portal_landing_tsconfig_node_compileroptions_skiplibcheck",
+      "portal_landing_tsconfig_node_compileroptions_strict",
+      "portal_landing_tsconfig_node_compileroptions_target",
+      "portal_landing_tsconfig_node_include",
+      "portal_landing_tsconfig_node_json_ref_es2023",
+      "portal_landing_tsconfig_node_json_ref_vite_config_ts"
+    ],
+    "32": [
+      "portal_package_dependencies",
+      "portal_package_dependencies_bcryptjs",
+      "portal_package_dependencies_cors",
+      "portal_package_dependencies_dotenv",
+      "portal_package_dependencies_express",
+      "portal_package_dependencies_jsonwebtoken",
+      "portal_package_dependencies_multer",
+      "portal_package_dependencies_nodemailer",
+      "portal_package_dependencies_prisma_client",
+      "portal_package_dependencies_uuid",
+      "portal_package_dependencies_zod",
+      "portal_package_json_cors",
+      "portal_package_json_dotenv",
+      "portal_package_json_express",
+      "portal_package_json_jsonwebtoken",
+      "portal_package_json_multer",
+      "portal_package_json_nodemailer",
+      "portal_package_json_uuid",
+      "portal_package_json_zod"
+    ],
+    "33": [
+      "portal_tsconfig",
+      "portal_tsconfig_compileroptions",
+      "portal_tsconfig_compileroptions_allowsyntheticdefaultimports",
+      "portal_tsconfig_compileroptions_declaration",
+      "portal_tsconfig_compileroptions_esmoduleinterop",
+      "portal_tsconfig_compileroptions_module",
+      "portal_tsconfig_compileroptions_moduleresolution",
+      "portal_tsconfig_compileroptions_outdir",
+      "portal_tsconfig_compileroptions_resolvejsonmodule",
+      "portal_tsconfig_compileroptions_rootdir",
+      "portal_tsconfig_compileroptions_skiplibcheck",
+      "portal_tsconfig_compileroptions_strict",
+      "portal_tsconfig_compileroptions_target",
+      "portal_tsconfig_exclude",
+      "portal_tsconfig_include",
+      "portal_tsconfig_json_ref_dist",
+      "portal_tsconfig_json_ref_node_modules",
+      "portal_tsconfig_json_ref_src"
+    ],
+    "34": [
+      "frontend_components",
+      "frontend_components_aliases",
+      "frontend_components_aliases_components",
+      "frontend_components_aliases_hooks",
+      "frontend_components_aliases_lib",
+      "frontend_components_aliases_ui",
+      "frontend_components_aliases_utils",
+      "frontend_components_rsc",
+      "frontend_components_schema",
+      "frontend_components_style",
+      "frontend_components_tailwind",
+      "frontend_components_tailwind_basecolor",
+      "frontend_components_tailwind_config",
+      "frontend_components_tailwind_css",
+      "frontend_components_tailwind_cssvariables",
+      "frontend_components_tailwind_prefix",
+      "frontend_components_tsx"
+    ],
+    "35": [
+      "portal_landing_components",
+      "portal_landing_components_aliases",
+      "portal_landing_components_aliases_components",
+      "portal_landing_components_aliases_hooks",
+      "portal_landing_components_aliases_lib",
+      "portal_landing_components_aliases_ui",
+      "portal_landing_components_aliases_utils",
+      "portal_landing_components_rsc",
+      "portal_landing_components_schema",
+      "portal_landing_components_style",
+      "portal_landing_components_tailwind",
+      "portal_landing_components_tailwind_basecolor",
+      "portal_landing_components_tailwind_config",
+      "portal_landing_components_tailwind_css",
+      "portal_landing_components_tailwind_cssvariables",
+      "portal_landing_components_tailwind_prefix",
+      "portal_landing_components_tsx"
+    ],
+    "36": [
+      "portal_landing_src_components_ui_sheet",
+      "portal_landing_src_components_ui_sheet_sheetcontent",
+      "portal_landing_src_components_ui_sheet_sheetcontentprops",
+      "portal_landing_src_components_ui_sheet_sheetdescription",
+      "portal_landing_src_components_ui_sheet_sheetfooter",
+      "portal_landing_src_components_ui_sheet_sheetheader",
+      "portal_landing_src_components_ui_sheet_sheetoverlay",
+      "portal_landing_src_components_ui_sheet_sheettitle",
+      "portal_landing_src_components_ui_sheet_sheetvariants"
+    ],
+    "37": [
+      "portal_landing_src_components_ui_toaster_toaster",
+      "portal_landing_src_components_ui_use_toast",
+      "portal_landing_src_hooks_use_toast",
+      "portal_landing_src_hooks_use_toast_action",
+      "portal_landing_src_hooks_use_toast_actiontype",
+      "portal_landing_src_hooks_use_toast_actiontypes",
+      "portal_landing_src_hooks_use_toast_addtoremovequeue",
+      "portal_landing_src_hooks_use_toast_dispatch",
+      "portal_landing_src_hooks_use_toast_genid",
+      "portal_landing_src_hooks_use_toast_listeners",
+      "portal_landing_src_hooks_use_toast_memorystate",
+      "portal_landing_src_hooks_use_toast_reducer",
+      "portal_landing_src_hooks_use_toast_state",
+      "portal_landing_src_hooks_use_toast_toast",
+      "portal_landing_src_hooks_use_toast_toastertoast",
+      "portal_landing_src_hooks_use_toast_toasttimeouts",
+      "portal_landing_src_hooks_use_toast_usetoast"
+    ],
+    "38": [
+      "asset-frontend-aligner-product",
+      "asset-frontend-dentist-aligner",
+      "asset-frontend-dentist-consult",
+      "asset-frontend-hafiz-muhammad-ali",
+      "asset-frontend-hero-bg",
+      "asset-frontend-hero-woman",
+      "asset-frontend-logo",
+      "asset-frontend-og-image",
+      "asset-frontend-placeholder",
+      "asset-frontend-woman-cta",
+      "concept-brand-identity",
+      "page-3d-viewer",
+      "page-about",
+      "page-clear-aligners",
+      "page-home",
+      "page-partner-with-us"
+    ],
+    "39": [
+      "col-action",
+      "col-case-created",
+      "col-case-id",
+      "con-case-priority-ordering",
+      "con-case-quick-filters",
+      "con-white-label-branding",
+      "ctrl-create-new-case",
+      "ctrl-row-actions",
+      "scr-all-cases",
+      "scr-my-cases",
+      "tab-all-cases",
+      "tab-cases-modifications",
+      "tab-need-more-info",
+      "tab-updated-by-ortho",
+      "tab-urgent-cases",
+      "tbl-cases-table"
+    ],
+    "40": [
+      "con-permission-catalog",
+      "con-permission-naming",
+      "con-portal-domain",
+      "con-user-roles-vocabulary",
+      "ctrl-create-user-btn",
+      "ctrl-permission-checkbox",
+      "ctrl-user-role-select",
+      "fld-client-login-uri",
+      "fld-mobile-number",
+      "fld-monthly-target-cases",
+      "fld-password",
+      "fld-user-role",
+      "scr-client-login-uri-form",
+      "scr-create-user",
+      "scr-permissions-section"
+    ],
+    "41": [
+      "frontend_src_components_ui_form",
+      "frontend_src_components_ui_form_formcontrol",
+      "frontend_src_components_ui_form_formdescription",
+      "frontend_src_components_ui_form_formfield",
+      "frontend_src_components_ui_form_formfieldcontext",
+      "frontend_src_components_ui_form_formfieldcontextvalue",
+      "frontend_src_components_ui_form_formitem",
+      "frontend_src_components_ui_form_formitemcontext",
+      "frontend_src_components_ui_form_formitemcontextvalue",
+      "frontend_src_components_ui_form_formlabel",
+      "frontend_src_components_ui_form_formmessage",
+      "frontend_src_components_ui_form_useformfield",
+      "frontend_src_components_ui_label",
+      "frontend_src_components_ui_label_label",
+      "frontend_src_components_ui_label_labelvariants"
+    ],
+    "42": [
+      "portal_landing_src_components_ui_form",
+      "portal_landing_src_components_ui_form_formcontrol",
+      "portal_landing_src_components_ui_form_formdescription",
+      "portal_landing_src_components_ui_form_formfield",
+      "portal_landing_src_components_ui_form_formfieldcontext",
+      "portal_landing_src_components_ui_form_formfieldcontextvalue",
+      "portal_landing_src_components_ui_form_formitem",
+      "portal_landing_src_components_ui_form_formitemcontext",
+      "portal_landing_src_components_ui_form_formitemcontextvalue",
+      "portal_landing_src_components_ui_form_formlabel",
+      "portal_landing_src_components_ui_form_formmessage",
+      "portal_landing_src_components_ui_form_useformfield",
+      "portal_landing_src_components_ui_label",
+      "portal_landing_src_components_ui_label_label",
+      "portal_landing_src_components_ui_label_labelvariants"
+    ],
+    "43": [
+      "portal_landing_src_components_ui_carousel",
+      "portal_landing_src_components_ui_carousel_carousel",
+      "portal_landing_src_components_ui_carousel_carouselapi",
+      "portal_landing_src_components_ui_carousel_carouselcontent",
+      "portal_landing_src_components_ui_carousel_carouselcontext",
+      "portal_landing_src_components_ui_carousel_carouselcontextprops",
+      "portal_landing_src_components_ui_carousel_carouselitem",
+      "portal_landing_src_components_ui_carousel_carouselnext",
+      "portal_landing_src_components_ui_carousel_carouseloptions",
+      "portal_landing_src_components_ui_carousel_carouselplugin",
+      "portal_landing_src_components_ui_carousel_carouselprevious",
+      "portal_landing_src_components_ui_carousel_carouselprops",
+      "portal_landing_src_components_ui_carousel_usecarousel",
+      "portal_landing_src_components_ui_carousel_usecarouselparameters"
+    ],
+    "44": [
+      "frontend_package_dependencies",
+      "frontend_package_dependencies_cmdk",
+      "frontend_package_dependencies_framer_motion",
+      "frontend_package_dependencies_radix_ui_react_accordion",
+      "frontend_package_dependencies_radix_ui_react_alert_dialog",
+      "frontend_package_dependencies_radix_ui_react_context_menu",
+      "frontend_package_dependencies_react_hook_form",
+      "frontend_package_json_cmdk",
+      "frontend_package_json_framer_motion",
+      "frontend_package_json_radix_ui_react_accordion",
+      "frontend_package_json_radix_ui_react_alert_dialog",
+      "frontend_package_json_radix_ui_react_context_menu",
+      "frontend_package_json_react_hook_form"
+    ],
+    "45": [
+      "frontend_src_app",
+      "frontend_src_app_app",
+      "frontend_src_app_queryclient",
+      "frontend_src_components_scrolltotop",
+      "frontend_src_components_scrolltotop_scrolltotop",
+      "frontend_src_components_ui_sonner",
+      "frontend_src_components_ui_sonner_toaster",
+      "frontend_src_components_ui_sonner_toasterprops",
+      "frontend_src_main",
+      "frontend_src_pages_casegallery",
+      "frontend_src_pages_casegallery_casegallery",
+      "frontend_src_pages_casegallery_cases",
+      "frontend_src_pages_casegallery_categories"
+    ],
+    "46": [
+      "frontend_src_components_sections_portalteaser",
+      "frontend_src_components_sections_portalteaser_features",
+      "frontend_src_components_sections_portalteaser_portalteaser",
+      "frontend_src_components_sections_statsbar",
+      "frontend_src_components_sections_statsbar_statsbar",
+      "frontend_src_components_ui_sectioneyebrow",
+      "frontend_src_components_ui_sectioneyebrow_props",
+      "frontend_src_components_ui_sectioneyebrow_sectioneyebrow",
+      "frontend_src_pages_howitworks",
+      "frontend_src_pages_howitworks_howitworks",
+      "frontend_src_pages_howitworks_steps",
+      "frontend_src_pages_threedviewer",
+      "frontend_src_pages_threedviewer_threedviewer"
+    ],
+    "47": [
+      "portal_landing_package_dependencies",
+      "portal_landing_package_dependencies_cmdk",
+      "portal_landing_package_dependencies_framer_motion",
+      "portal_landing_package_dependencies_radix_ui_react_accordion",
+      "portal_landing_package_dependencies_radix_ui_react_alert_dialog",
+      "portal_landing_package_dependencies_radix_ui_react_context_menu",
+      "portal_landing_package_dependencies_react_hook_form",
+      "portal_landing_package_json_cmdk",
+      "portal_landing_package_json_framer_motion",
+      "portal_landing_package_json_radix_ui_react_accordion",
+      "portal_landing_package_json_radix_ui_react_alert_dialog",
+      "portal_landing_package_json_radix_ui_react_context_menu",
+      "portal_landing_package_json_react_hook_form"
+    ],
+    "48": [
+      "portal_landing_src_components_contactsection",
+      "portal_landing_src_components_contactsection_contactsection",
+      "portal_landing_src_components_customcursor",
+      "portal_landing_src_components_customcursor_customcursor",
+      "portal_landing_src_components_footer",
+      "portal_landing_src_components_footer_footer",
+      "portal_landing_src_components_navigation",
+      "portal_landing_src_components_navigation_links",
+      "portal_landing_src_components_navigation_navigation",
+      "portal_landing_src_components_processsection",
+      "portal_landing_src_components_processsection_processsection",
+      "portal_landing_src_components_processsection_steps",
+      "portal_landing_src_pages_index"
+    ],
+    "49": [
+      "ctrl-brand-logo",
+      "ctrl-nav-completed-cases",
+      "ctrl-nav-history",
+      "ctrl-nav-logout",
+      "ctrl-nav-my-cases",
+      "ctrl-nav-permissions",
+      "ctrl-nav-reset-password",
+      "ctrl-nav-roles",
+      "ctrl-nav-sub-clients",
+      "ctrl-nav-teams",
+      "ctrl-nav-users",
+      "ctrl-sidebar-nav"
+    ],
+    "50": [
+      "frontend_src_components_ui_menubar",
+      "frontend_src_components_ui_menubar_menubar",
+      "frontend_src_components_ui_menubar_menubarcheckboxitem",
+      "frontend_src_components_ui_menubar_menubarcontent",
+      "frontend_src_components_ui_menubar_menubaritem",
+      "frontend_src_components_ui_menubar_menubarlabel",
+      "frontend_src_components_ui_menubar_menubarradioitem",
+      "frontend_src_components_ui_menubar_menubarseparator",
+      "frontend_src_components_ui_menubar_menubarshortcut",
+      "frontend_src_components_ui_menubar_menubarsubcontent",
+      "frontend_src_components_ui_menubar_menubarsubtrigger",
+      "frontend_src_components_ui_menubar_menubartrigger"
+    ],
+    "51": [
+      "portal_backend_package_dependencies",
+      "portal_backend_package_dependencies_bcryptjs",
+      "portal_backend_package_dependencies_cookie_parser",
+      "portal_backend_package_dependencies_cors",
+      "portal_backend_package_dependencies_dotenv",
+      "portal_backend_package_dependencies_express",
+      "portal_backend_package_dependencies_jsonwebtoken",
+      "portal_backend_package_dependencies_multer",
+      "portal_backend_package_dependencies_nodemailer",
+      "portal_backend_package_dependencies_prisma_client",
+      "portal_backend_package_dependencies_uuid",
+      "portal_backend_package_dependencies_zod"
+    ],
+    "52": [
+      "portal_backend_package_devdependencies",
+      "portal_backend_package_devdependencies_prisma",
+      "portal_backend_package_devdependencies_tsx",
+      "portal_backend_package_devdependencies_types_bcryptjs",
+      "portal_backend_package_devdependencies_types_cookie_parser",
+      "portal_backend_package_devdependencies_types_cors",
+      "portal_backend_package_devdependencies_types_express",
+      "portal_backend_package_devdependencies_types_jsonwebtoken",
+      "portal_backend_package_devdependencies_types_multer",
+      "portal_backend_package_devdependencies_types_nodemailer",
+      "portal_backend_package_devdependencies_types_uuid",
+      "portal_backend_package_devdependencies_typescript"
+    ],
+    "53": [
+      "portal_landing_src_components_ui_menubar",
+      "portal_landing_src_components_ui_menubar_menubar",
+      "portal_landing_src_components_ui_menubar_menubarcheckboxitem",
+      "portal_landing_src_components_ui_menubar_menubarcontent",
+      "portal_landing_src_components_ui_menubar_menubaritem",
+      "portal_landing_src_components_ui_menubar_menubarlabel",
+      "portal_landing_src_components_ui_menubar_menubarradioitem",
+      "portal_landing_src_components_ui_menubar_menubarseparator",
+      "portal_landing_src_components_ui_menubar_menubarshortcut",
+      "portal_landing_src_components_ui_menubar_menubarsubcontent",
+      "portal_landing_src_components_ui_menubar_menubarsubtrigger",
+      "portal_landing_src_components_ui_menubar_menubartrigger"
+    ],
+    "54": [
+      "crudhang_closeallconnections_fix",
+      "crudhang_crud_test_15_pass",
+      "crudhang_do_not_repeat_rules",
+      "crudhang_fixture_unique_constraint_rerun",
+      "crudhang_fk_restrict_cleanup_crash",
+      "crudhang_full_suite_50_pass",
+      "crudhang_response_shape_divergence",
+      "crudhang_role_name_missing_assertions",
+      "crudhang_snake_case_body_spread",
+      "crudhang_suite_hang_300s",
+      "crudhang_tail_masks_failures",
+      "crudhang_undici_keepalive_close_wait",
+      "crudhang_users_route_mapping_fix",
+      "crudhang_wipefixtures_fk_order_fix",
+      "docs_regression_crud_suite_fixtures_hang"
+    ],
+    "55": [
+      "frontend_package_devdependencies",
+      "frontend_package_devdependencies_autoprefixer",
+      "frontend_package_devdependencies_lovable_tagger",
+      "frontend_package_devdependencies_testing_library_react",
+      "frontend_package_devdependencies_types_node",
+      "frontend_package_devdependencies_types_react_dom",
+      "frontend_package_json_autoprefixer",
+      "frontend_package_json_testing_library_react",
+      "frontend_package_json_types_node",
+      "frontend_package_json_types_react_dom",
+      "lovable_tagger"
+    ],
+    "56": [
+      "frontend_src_components_ui_chart",
+      "frontend_src_components_ui_chart_chartconfig",
+      "frontend_src_components_ui_chart_chartcontainer",
+      "frontend_src_components_ui_chart_chartcontext",
+      "frontend_src_components_ui_chart_chartcontextprops",
+      "frontend_src_components_ui_chart_chartlegendcontent",
+      "frontend_src_components_ui_chart_chartstyle",
+      "frontend_src_components_ui_chart_charttooltipcontent",
+      "frontend_src_components_ui_chart_getpayloadconfigfrompayload",
+      "frontend_src_components_ui_chart_themes",
+      "frontend_src_components_ui_chart_usechart"
+    ],
+    "57": [
+      "frontend_tsconfig",
+      "frontend_tsconfig_compileroptions",
+      "frontend_tsconfig_compileroptions_allowjs",
+      "frontend_tsconfig_compileroptions_noimplicitany",
+      "frontend_tsconfig_compileroptions_nounusedlocals",
+      "frontend_tsconfig_compileroptions_nounusedparameters",
+      "frontend_tsconfig_compileroptions_paths",
+      "frontend_tsconfig_compileroptions_skiplibcheck",
+      "frontend_tsconfig_compileroptions_strictnullchecks",
+      "frontend_tsconfig_files",
+      "frontend_tsconfig_references"
+    ],
+    "58": [
+      "portal_landing_src_components_ui_chart",
+      "portal_landing_src_components_ui_chart_chartconfig",
+      "portal_landing_src_components_ui_chart_chartcontainer",
+      "portal_landing_src_components_ui_chart_chartcontext",
+      "portal_landing_src_components_ui_chart_chartcontextprops",
+      "portal_landing_src_components_ui_chart_chartlegendcontent",
+      "portal_landing_src_components_ui_chart_chartstyle",
+      "portal_landing_src_components_ui_chart_charttooltipcontent",
+      "portal_landing_src_components_ui_chart_getpayloadconfigfrompayload",
+      "portal_landing_src_components_ui_chart_themes",
+      "portal_landing_src_components_ui_chart_usechart"
+    ],
+    "59": [
+      "portal_landing_src_components_ui_toast",
+      "portal_landing_src_components_ui_toast_toast",
+      "portal_landing_src_components_ui_toast_toastaction",
+      "portal_landing_src_components_ui_toast_toastactionelement",
+      "portal_landing_src_components_ui_toast_toastclose",
+      "portal_landing_src_components_ui_toast_toastdescription",
+      "portal_landing_src_components_ui_toast_toastprops",
+      "portal_landing_src_components_ui_toast_toasttitle",
+      "portal_landing_src_components_ui_toast_toastvariants",
+      "portal_landing_src_components_ui_toast_toastviewport",
+      "portal_landing_src_components_ui_toaster"
+    ],
+    "60": [
+      "portal_landing_tsconfig",
+      "portal_landing_tsconfig_compileroptions",
+      "portal_landing_tsconfig_compileroptions_allowjs",
+      "portal_landing_tsconfig_compileroptions_noimplicitany",
+      "portal_landing_tsconfig_compileroptions_nounusedlocals",
+      "portal_landing_tsconfig_compileroptions_nounusedparameters",
+      "portal_landing_tsconfig_compileroptions_paths",
+      "portal_landing_tsconfig_compileroptions_skiplibcheck",
+      "portal_landing_tsconfig_compileroptions_strictnullchecks",
+      "portal_landing_tsconfig_files",
+      "portal_landing_tsconfig_references"
+    ],
+    "61": [
+      "portal_package",
+      "portal_package_name",
+      "portal_package_private",
+      "portal_package_scripts",
+      "portal_package_scripts_build",
+      "portal_package_scripts_db_push",
+      "portal_package_scripts_db_seed",
+      "portal_package_scripts_dev",
+      "portal_package_scripts_start",
+      "portal_package_type",
+      "portal_package_version"
+    ],
+    "62": [
+      "frontend_src_components_sections_truststrip",
+      "frontend_src_components_sections_truststrip_certifications",
+      "frontend_src_components_sections_truststrip_truststrip",
+      "frontend_src_components_ui_statcounter",
+      "frontend_src_components_ui_statcounter_props",
+      "frontend_src_components_ui_statcounter_statcounter",
+      "frontend_src_pages_partnerwithus",
+      "frontend_src_pages_partnerwithus_features",
+      "frontend_src_pages_partnerwithus_partnerwithus",
+      "frontend_src_pages_partnerwithus_testimonials"
+    ],
+    "63": [
+      "frontend_src_components_ui_context_menu",
+      "frontend_src_components_ui_context_menu_contextmenucheckboxitem",
+      "frontend_src_components_ui_context_menu_contextmenucontent",
+      "frontend_src_components_ui_context_menu_contextmenuitem",
+      "frontend_src_components_ui_context_menu_contextmenulabel",
+      "frontend_src_components_ui_context_menu_contextmenuradioitem",
+      "frontend_src_components_ui_context_menu_contextmenuseparator",
+      "frontend_src_components_ui_context_menu_contextmenushortcut",
+      "frontend_src_components_ui_context_menu_contextmenusubcontent",
+      "frontend_src_components_ui_context_menu_contextmenusubtrigger"
+    ],
+    "64": [
+      "frontend_src_components_ui_dropdown_menu",
+      "frontend_src_components_ui_dropdown_menu_dropdownmenucheckboxitem",
+      "frontend_src_components_ui_dropdown_menu_dropdownmenucontent",
+      "frontend_src_components_ui_dropdown_menu_dropdownmenuitem",
+      "frontend_src_components_ui_dropdown_menu_dropdownmenulabel",
+      "frontend_src_components_ui_dropdown_menu_dropdownmenuradioitem",
+      "frontend_src_components_ui_dropdown_menu_dropdownmenuseparator",
+      "frontend_src_components_ui_dropdown_menu_dropdownmenushortcut",
+      "frontend_src_components_ui_dropdown_menu_dropdownmenusubcontent",
+      "frontend_src_components_ui_dropdown_menu_dropdownmenusubtrigger"
+    ],
+    "65": [
+      "portal_landing_src_app",
+      "portal_landing_src_app_app",
+      "portal_landing_src_app_queryclient",
+      "portal_landing_src_components_ui_sonner",
+      "portal_landing_src_components_ui_sonner_toaster",
+      "portal_landing_src_components_ui_sonner_toasterprops",
+      "portal_landing_src_main",
+      "portal_landing_src_pages_index_index",
+      "portal_landing_src_pages_notfound",
+      "portal_landing_src_pages_notfound_notfound"
+    ],
+    "66": [
+      "portal_landing_src_components_ui_context_menu",
+      "portal_landing_src_components_ui_context_menu_contextmenucheckboxitem",
+      "portal_landing_src_components_ui_context_menu_contextmenucontent",
+      "portal_landing_src_components_ui_context_menu_contextmenuitem",
+      "portal_landing_src_components_ui_context_menu_contextmenulabel",
+      "portal_landing_src_components_ui_context_menu_contextmenuradioitem",
+      "portal_landing_src_components_ui_context_menu_contextmenuseparator",
+      "portal_landing_src_components_ui_context_menu_contextmenushortcut",
+      "portal_landing_src_components_ui_context_menu_contextmenusubcontent",
+      "portal_landing_src_components_ui_context_menu_contextmenusubtrigger"
+    ],
+    "67": [
+      "portal_landing_src_components_ui_dropdown_menu",
+      "portal_landing_src_components_ui_dropdown_menu_dropdownmenucheckboxitem",
+      "portal_landing_src_components_ui_dropdown_menu_dropdownmenucontent",
+      "portal_landing_src_components_ui_dropdown_menu_dropdownmenuitem",
+      "portal_landing_src_components_ui_dropdown_menu_dropdownmenulabel",
+      "portal_landing_src_components_ui_dropdown_menu_dropdownmenuradioitem",
+      "portal_landing_src_components_ui_dropdown_menu_dropdownmenuseparator",
+      "portal_landing_src_components_ui_dropdown_menu_dropdownmenushortcut",
+      "portal_landing_src_components_ui_dropdown_menu_dropdownmenusubcontent",
+      "portal_landing_src_components_ui_dropdown_menu_dropdownmenusubtrigger"
+    ],
+    "68": [
+      "ctrl-filter-apply",
+      "ctrl-filter-bar",
+      "fld-case-id-filter",
+      "fld-case-status-filter",
+      "fld-case-type",
+      "fld-clinic-name-filter",
+      "fld-date-from",
+      "fld-date-to",
+      "fld-patient-name-filter"
+    ],
+    "69": [
+      "frontend_src_components_ui_sheet",
+      "frontend_src_components_ui_sheet_sheetcontent",
+      "frontend_src_components_ui_sheet_sheetcontentprops",
+      "frontend_src_components_ui_sheet_sheetdescription",
+      "frontend_src_components_ui_sheet_sheetfooter",
+      "frontend_src_components_ui_sheet_sheetheader",
+      "frontend_src_components_ui_sheet_sheetoverlay",
+      "frontend_src_components_ui_sheet_sheettitle",
+      "frontend_src_components_ui_sheet_sheetvariants"
+    ],
+    "70": [
+      "frontend_src_components_ui_table",
+      "frontend_src_components_ui_table_table",
+      "frontend_src_components_ui_table_tablebody",
+      "frontend_src_components_ui_table_tablecaption",
+      "frontend_src_components_ui_table_tablecell",
+      "frontend_src_components_ui_table_tablefooter",
+      "frontend_src_components_ui_table_tablehead",
+      "frontend_src_components_ui_table_tableheader",
+      "frontend_src_components_ui_table_tablerow"
+    ],
+    "71": [
+      "portal_backend_src_lib_auth",
+      "portal_backend_src_lib_auth_authcontext",
+      "portal_backend_src_lib_auth_express",
+      "portal_backend_src_lib_auth_extractbearer",
+      "portal_backend_src_lib_auth_request",
+      "portal_backend_src_lib_auth_requireauth",
+      "portal_backend_src_lib_auth_signaccesstoken",
+      "portal_backend_src_lib_auth_verifyaccesstoken",
+      "portal_backend_src_routes_users_gate"
+    ],
+    "72": [
+      "portal_dashboard_package",
+      "portal_dashboard_package_name",
+      "portal_dashboard_package_private",
+      "portal_dashboard_package_scripts",
+      "portal_dashboard_package_scripts_build",
+      "portal_dashboard_package_scripts_dev",
+      "portal_dashboard_package_scripts_preview",
+      "portal_dashboard_package_type",
+      "portal_dashboard_package_version"
+    ],
+    "73": [
+      "portal_landing_package",
+      "portal_landing_package_name",
+      "portal_landing_package_private",
+      "portal_landing_package_scripts",
+      "portal_landing_package_scripts_build",
+      "portal_landing_package_scripts_dev",
+      "portal_landing_package_scripts_preview",
+      "portal_landing_package_type",
+      "portal_landing_package_version"
+    ],
+    "74": [
+      "portal_landing_package_devdependencies",
+      "portal_landing_package_devdependencies_autoprefixer",
+      "portal_landing_package_devdependencies_jsdom",
+      "portal_landing_package_devdependencies_types_react",
+      "portal_landing_package_devdependencies_vitejs_plugin_react_swc",
+      "portal_landing_package_json_autoprefixer",
+      "portal_landing_package_json_jsdom",
+      "portal_landing_package_json_types_react",
+      "portal_landing_package_json_vitejs_plugin_react_swc"
+    ],
+    "75": [
+      "portal_landing_src_components_ui_table",
+      "portal_landing_src_components_ui_table_table",
+      "portal_landing_src_components_ui_table_tablebody",
+      "portal_landing_src_components_ui_table_tablecaption",
+      "portal_landing_src_components_ui_table_tablecell",
+      "portal_landing_src_components_ui_table_tablefooter",
+      "portal_landing_src_components_ui_table_tablehead",
+      "portal_landing_src_components_ui_table_tableheader",
+      "portal_landing_src_components_ui_table_tablerow"
+    ],
+    "76": [
+      "frontend_package_scripts",
+      "frontend_package_scripts_build",
+      "frontend_package_scripts_build_dev",
+      "frontend_package_scripts_dev",
+      "frontend_package_scripts_lint",
+      "frontend_package_scripts_preview",
+      "frontend_package_scripts_test",
+      "frontend_package_scripts_test_watch"
+    ],
+    "77": [
+      "docs_regression_parity_docs_chain_b",
+      "parityb_blueprint_line_180_correct",
+      "parityb_chain_b_1_18_mislabel",
+      "parityb_chip_window_dumps",
+      "parityb_fix_rewrite_fp_chip_block",
+      "parityb_fix_rewrite_qa_section4",
+      "parityb_fp_section8_claim",
+      "parityb_frontend_parity_risk",
+      "parityb_grep_sweep_test",
+      "parityb_python_reextract_test",
+      "parityb_qa_section4_claim",
+      "parityb_string_vs_numeric_lesson",
+      "parityb_table_vs_chip_conflation"
+    ],
+    "78": [
+      "docs_regression_jwt_sub_type",
+      "jwtsub_fix_sign_string_userid",
+      "jwtsub_get_user_from_token_401",
+      "jwtsub_jwt_spec_sub_string",
+      "jwtsub_requireauth_cascade_8_failures",
+      "jwtsub_sign_sub_number_bug",
+      "jwtsub_sign_verify_symmetry_lesson",
+      "jwtsub_tests_auth_19_pass",
+      "jwtsub_verify_string_typecheck"
+    ],
+    "79": [
+      "frontend_src_components_ui_navigation_menu",
+      "frontend_src_components_ui_navigation_menu_navigationmenu",
+      "frontend_src_components_ui_navigation_menu_navigationmenucontent",
+      "frontend_src_components_ui_navigation_menu_navigationmenuindicator",
+      "frontend_src_components_ui_navigation_menu_navigationmenulist",
+      "frontend_src_components_ui_navigation_menu_navigationmenutrigger",
+      "frontend_src_components_ui_navigation_menu_navigationmenutriggerstyle",
+      "frontend_src_components_ui_navigation_menu_navigationmenuviewport"
+    ],
+    "80": [
+      "frontend_src_components_ui_select",
+      "frontend_src_components_ui_select_selectcontent",
+      "frontend_src_components_ui_select_selectitem",
+      "frontend_src_components_ui_select_selectlabel",
+      "frontend_src_components_ui_select_selectscrolldownbutton",
+      "frontend_src_components_ui_select_selectscrollupbutton",
+      "frontend_src_components_ui_select_selectseparator",
+      "frontend_src_components_ui_select_selecttrigger"
+    ],
+    "81": [
+      "portal_landing_src_components_herosection",
+      "portal_landing_src_components_herosection_herosection",
+      "portal_landing_src_components_herosection_statcard",
+      "portal_landing_src_components_particlefield",
+      "portal_landing_src_components_particlefield_particlefield",
+      "portal_landing_src_components_particlefield_particles",
+      "portal_landing_src_hooks_usetextdecode",
+      "portal_landing_src_hooks_usetextdecode_usetextdecode"
+    ],
+    "82": [
+      "portal_landing_src_components_ui_breadcrumb",
+      "portal_landing_src_components_ui_breadcrumb_breadcrumb",
+      "portal_landing_src_components_ui_breadcrumb_breadcrumbellipsis",
+      "portal_landing_src_components_ui_breadcrumb_breadcrumbitem",
+      "portal_landing_src_components_ui_breadcrumb_breadcrumblink",
+      "portal_landing_src_components_ui_breadcrumb_breadcrumblist",
+      "portal_landing_src_components_ui_breadcrumb_breadcrumbpage",
+      "portal_landing_src_components_ui_breadcrumb_breadcrumbseparator"
+    ],
+    "83": [
+      "portal_landing_src_components_ui_navigation_menu",
+      "portal_landing_src_components_ui_navigation_menu_navigationmenu",
+      "portal_landing_src_components_ui_navigation_menu_navigationmenucontent",
+      "portal_landing_src_components_ui_navigation_menu_navigationmenuindicator",
+      "portal_landing_src_components_ui_navigation_menu_navigationmenulist",
+      "portal_landing_src_components_ui_navigation_menu_navigationmenutrigger",
+      "portal_landing_src_components_ui_navigation_menu_navigationmenutriggerstyle",
+      "portal_landing_src_components_ui_navigation_menu_navigationmenuviewport"
+    ],
+    "84": [
+      "portal_landing_src_components_ui_select",
+      "portal_landing_src_components_ui_select_selectcontent",
+      "portal_landing_src_components_ui_select_selectitem",
+      "portal_landing_src_components_ui_select_selectlabel",
+      "portal_landing_src_components_ui_select_selectscrolldownbutton",
+      "portal_landing_src_components_ui_select_selectscrollupbutton",
+      "portal_landing_src_components_ui_select_selectseparator",
+      "portal_landing_src_components_ui_select_selecttrigger"
+    ],
+    "85": [
+      "col-case-status",
+      "con-case-status-lifecycle",
+      "con-dashboard-metrics",
+      "con-super-admin-user",
+      "ctrl-nav-dashboard",
+      "ctrl-stat-card-all-cases",
+      "scr-dashboard"
+    ],
+    "86": [
+      "frontend_src_components_ui_card",
+      "frontend_src_components_ui_card_card",
+      "frontend_src_components_ui_card_cardcontent",
+      "frontend_src_components_ui_card_carddescription",
+      "frontend_src_components_ui_card_cardfooter",
+      "frontend_src_components_ui_card_cardheader",
+      "frontend_src_components_ui_card_cardtitle"
+    ],
+    "87": [
+      "portal_backend_package_scripts",
+      "portal_backend_package_scripts_build",
+      "portal_backend_package_scripts_db_push",
+      "portal_backend_package_scripts_db_seed",
+      "portal_backend_package_scripts_dev",
+      "portal_backend_package_scripts_start",
+      "portal_backend_package_scripts_test"
+    ],
+    "88": [
+      "portal_landing_src_components_ui_card",
+      "portal_landing_src_components_ui_card_card",
+      "portal_landing_src_components_ui_card_cardcontent",
+      "portal_landing_src_components_ui_card_carddescription",
+      "portal_landing_src_components_ui_card_cardfooter",
+      "portal_landing_src_components_ui_card_cardheader",
+      "portal_landing_src_components_ui_card_cardtitle"
+    ],
+    "89": [
+      "portal_landing_src_components_ui_toggle",
+      "portal_landing_src_components_ui_toggle_group",
+      "portal_landing_src_components_ui_toggle_group_togglegroup",
+      "portal_landing_src_components_ui_toggle_group_togglegroupcontext",
+      "portal_landing_src_components_ui_toggle_group_togglegroupitem",
+      "portal_landing_src_components_ui_toggle_toggle",
+      "portal_landing_src_components_ui_toggle_togglevariants"
+    ],
+    "90": [
+      "frontend_src_components_sections_ownersection",
+      "frontend_src_components_sections_ownersection_ownersection",
+      "frontend_src_components_sections_ownersection_ownersectionprops",
+      "frontend_src_pages_about",
+      "frontend_src_pages_about_about",
+      "frontend_src_pages_about_certifications"
+    ],
+    "91": [
+      "frontend_src_pages_submitcase",
+      "frontend_src_pages_submitcase_casetypes",
+      "frontend_src_pages_submitcase_deliverableoptions",
+      "frontend_src_pages_submitcase_formdata",
+      "frontend_src_pages_submitcase_schema",
+      "frontend_src_pages_submitcase_submitcase"
+    ],
+    "92": [
+      "docs_regression_graphify_cache_root_doc",
+      "docs_regression_graphify_cache_root_envconstraints",
+      "docs_regression_graphify_cache_root_falseverify",
+      "docs_regression_graphify_cache_root_fix",
+      "docs_regression_graphify_cache_root_rootcause"
+    ],
+    "93": [
+      "frontend_package",
+      "frontend_package_name",
+      "frontend_package_private",
+      "frontend_package_type",
+      "frontend_package_version"
+    ],
+    "94": [
+      "frontend_src_components_navlink",
+      "frontend_src_components_navlink_navlink",
+      "frontend_src_components_navlink_navlinkcompatprops",
+      "frontend_src_components_ui_accordion",
+      "frontend_src_components_ui_accordion_accordioncontent",
+      "frontend_src_components_ui_accordion_accordionitem",
+      "frontend_src_components_ui_accordion_accordiontrigger",
+      "frontend_src_components_ui_alert",
+      "frontend_src_components_ui_alert_alert",
+      "frontend_src_components_ui_alert_alertdescription",
+      "frontend_src_components_ui_alert_alerttitle",
+      "frontend_src_components_ui_alert_alertvariants",
+      "frontend_src_components_ui_avatar",
+      "frontend_src_components_ui_avatar_avatar",
+      "frontend_src_components_ui_avatar_avatarfallback",
+      "frontend_src_components_ui_avatar_avatarimage",
+      "frontend_src_components_ui_checkbox",
+      "frontend_src_components_ui_checkbox_checkbox",
+      "frontend_src_components_ui_hover_card",
+      "frontend_src_components_ui_hover_card_hovercardcontent",
+      "frontend_src_components_ui_popover",
+      "frontend_src_components_ui_popover_popovercontent",
+      "frontend_src_components_ui_progress",
+      "frontend_src_components_ui_progress_progress",
+      "frontend_src_components_ui_radio_group",
+      "frontend_src_components_ui_radio_group_radiogroup",
+      "frontend_src_components_ui_radio_group_radiogroupitem",
+      "frontend_src_components_ui_scroll_area",
+      "frontend_src_components_ui_scroll_area_scrollarea",
+      "frontend_src_components_ui_scroll_area_scrollbar",
+      "frontend_src_components_ui_slider",
+      "frontend_src_components_ui_slider_slider",
+      "frontend_src_components_ui_switch",
+      "frontend_src_components_ui_switch_switch",
+      "frontend_src_components_ui_textarea",
+      "frontend_src_components_ui_textarea_textarea",
+      "frontend_src_components_ui_textarea_textareaprops",
+      "frontend_src_lib_utils"
+    ],
+    "95": [
+      "portal_landing_src_components_toothwireframe",
+      "portal_landing_src_components_toothwireframe_tooth",
+      "portal_landing_src_components_toothwireframe_toothwireframe",
+      "portal_landing_src_components_viewerteaser",
+      "portal_landing_src_components_viewerteaser_viewerteaser"
+    ],
+    "96": [
+      "portal_landing_src_components_ui_alert",
+      "portal_landing_src_components_ui_alert_alert",
+      "portal_landing_src_components_ui_alert_alertdescription",
+      "portal_landing_src_components_ui_alert_alerttitle",
+      "portal_landing_src_components_ui_alert_alertvariants"
+    ],
+    "97": [
+      "frontend_src_components_ui_toggle",
+      "frontend_src_components_ui_toggle_group",
+      "frontend_src_components_ui_toggle_group_togglegroup",
+      "frontend_src_components_ui_toggle_group_togglegroupcontext",
+      "frontend_src_components_ui_toggle_group_togglegroupitem",
+      "frontend_src_components_ui_toggle_toggle",
+      "frontend_src_components_ui_toggle_togglevariants"
+    ],
+    "98": [
+      "frontend_src_components_ui_input_otp",
+      "frontend_src_components_ui_input_otp_inputotp",
+      "frontend_src_components_ui_input_otp_inputotpgroup",
+      "frontend_src_components_ui_input_otp_inputotpseparator",
+      "frontend_src_components_ui_input_otp_inputotpslot"
+    ],
+    "99": [
+      "frontend_src_components_ui_tabs",
+      "frontend_src_components_ui_tabs_tabscontent",
+      "frontend_src_components_ui_tabs_tabslist",
+      "frontend_src_components_ui_tabs_tabstrigger"
+    ],
+    "100": [
+      "frontend_src_pages_clearaligners",
+      "frontend_src_pages_clearaligners_benefits",
+      "frontend_src_pages_clearaligners_clearaligners",
+      "frontend_src_pages_clearaligners_faqs"
+    ],
+    "101": [
+      "portal_landing_src_components_servicessection",
+      "portal_landing_src_components_servicessection_servicecard",
+      "portal_landing_src_components_servicessection_servicecardprops",
+      "portal_landing_src_components_servicessection_servicessection"
+    ],
+    "102": [
+      "portal_landing_src_components_ui_badge",
+      "portal_landing_src_components_ui_badge_badge",
+      "portal_landing_src_components_ui_badge_badgeprops",
+      "portal_landing_src_components_ui_badge_badgevariants"
+    ],
+    "103": [
+      "asset-frontend-aligner-closeup",
+      "asset-frontend-woman-howitworks",
+      "page-how-it-works"
+    ],
+    "104": [
+      "case-e4bf7bb0-results-image",
+      "case-e4bf7bb0-storage",
+      "case-e4bf7bb0-uploads-image"
+    ],
+    "105": [
+      "frontend_src_components_ui_badge",
+      "frontend_src_components_ui_badge_badge",
+      "frontend_src_components_ui_badge_badgeprops",
+      "frontend_src_components_ui_badge_badgevariants"
+    ],
+    "106": [
+      "frontend_src_components_ui_beforeafterslider",
+      "frontend_src_components_ui_beforeafterslider_beforeafterslider",
+      "frontend_src_components_ui_beforeafterslider_props"
+    ],
+    "107": [
+      "all_cases_page_jpeg",
+      "frontend_public_logo"
+    ],
+    "108": [
+      "col-case-category",
+      "con-case-category-vocabulary"
+    ],
+    "109": [
+      "col-remaining-time",
+      "con-case-sla-countdown"
+    ],
+    "110": [
+      "frontend_package_dependencies_class_variance_authority",
+      "frontend_package_json_class_variance_authority"
+    ],
+    "111": [
+      "frontend_package_dependencies_clsx",
+      "frontend_package_json_clsx"
+    ],
+    "112": [
+      "frontend_package_dependencies_date_fns",
+      "frontend_package_json_date_fns"
+    ],
+    "113": [
+      "frontend_package_dependencies_embla_carousel_react",
+      "frontend_package_json_embla_carousel_react"
+    ],
+    "114": [
+      "frontend_package_dependencies_hookform_resolvers",
+      "frontend_package_json_hookform_resolvers"
+    ],
+    "115": [
+      "frontend_package_dependencies_input_otp",
+      "frontend_package_json_input_otp"
+    ],
+    "116": [
+      "frontend_package_dependencies_lucide_react",
+      "frontend_package_json_lucide_react"
+    ],
+    "117": [
+      "frontend_package_dependencies_next_themes",
+      "frontend_package_json_next_themes"
+    ],
+    "118": [
+      "frontend_package_dependencies_radix_ui_react_aspect_ratio",
+      "frontend_package_json_radix_ui_react_aspect_ratio"
+    ],
+    "119": [
+      "frontend_package_dependencies_radix_ui_react_avatar",
+      "frontend_package_json_radix_ui_react_avatar"
+    ],
+    "120": [
+      "frontend_package_dependencies_radix_ui_react_checkbox",
+      "frontend_package_json_radix_ui_react_checkbox"
+    ],
+    "121": [
+      "frontend_package_dependencies_radix_ui_react_collapsible",
+      "frontend_package_json_radix_ui_react_collapsible"
+    ],
+    "122": [
+      "frontend_package_dependencies_radix_ui_react_dialog",
+      "frontend_package_json_radix_ui_react_dialog"
+    ],
+    "123": [
+      "frontend_package_dependencies_radix_ui_react_dropdown_menu",
+      "frontend_package_json_radix_ui_react_dropdown_menu"
+    ],
+    "124": [
+      "frontend_package_dependencies_radix_ui_react_hover_card",
+      "frontend_package_json_radix_ui_react_hover_card"
+    ],
+    "125": [
+      "frontend_package_dependencies_radix_ui_react_label",
+      "frontend_package_json_radix_ui_react_label"
+    ],
+    "126": [
+      "frontend_package_dependencies_radix_ui_react_menubar",
+      "frontend_package_json_radix_ui_react_menubar"
+    ],
+    "127": [
+      "frontend_package_dependencies_radix_ui_react_navigation_menu",
+      "frontend_package_json_radix_ui_react_navigation_menu"
+    ],
+    "128": [
+      "frontend_package_dependencies_radix_ui_react_popover",
+      "frontend_package_json_radix_ui_react_popover"
+    ],
+    "129": [
+      "frontend_package_dependencies_radix_ui_react_progress",
+      "frontend_package_json_radix_ui_react_progress"
+    ],
+    "130": [
+      "frontend_package_dependencies_radix_ui_react_radio_group",
+      "frontend_package_json_radix_ui_react_radio_group"
+    ],
+    "131": [
+      "frontend_package_dependencies_radix_ui_react_scroll_area",
+      "frontend_package_json_radix_ui_react_scroll_area"
+    ],
+    "132": [
+      "frontend_package_dependencies_radix_ui_react_select",
+      "frontend_package_json_radix_ui_react_select"
+    ],
+    "133": [
+      "frontend_package_dependencies_radix_ui_react_separator",
+      "frontend_package_json_radix_ui_react_separator"
+    ],
+    "134": [
+      "frontend_package_dependencies_radix_ui_react_slider",
+      "frontend_package_json_radix_ui_react_slider"
+    ],
+    "135": [
+      "frontend_package_dependencies_radix_ui_react_slot",
+      "frontend_package_json_radix_ui_react_slot"
+    ],
+    "136": [
+      "frontend_package_dependencies_radix_ui_react_switch",
+      "frontend_package_json_radix_ui_react_switch"
+    ],
+    "137": [
+      "frontend_package_dependencies_radix_ui_react_tabs",
+      "frontend_package_json_radix_ui_react_tabs"
+    ],
+    "138": [
+      "frontend_package_dependencies_radix_ui_react_toast",
+      "frontend_package_json_radix_ui_react_toast"
+    ],
+    "139": [
+      "frontend_package_dependencies_radix_ui_react_toggle",
+      "frontend_package_json_radix_ui_react_toggle"
+    ],
+    "140": [
+      "frontend_package_dependencies_radix_ui_react_toggle_group",
+      "frontend_package_json_radix_ui_react_toggle_group"
+    ],
+    "141": [
+      "frontend_package_dependencies_radix_ui_react_tooltip",
+      "frontend_package_json_radix_ui_react_tooltip"
+    ],
+    "142": [
+      "frontend_package_dependencies_react",
+      "frontend_package_json_react"
+    ],
+    "143": [
+      "frontend_package_dependencies_react_day_picker",
+      "frontend_package_json_react_day_picker"
+    ],
+    "144": [
+      "frontend_package_dependencies_react_dom",
+      "frontend_package_json_react_dom"
+    ],
+    "145": [
+      "frontend_package_dependencies_react_resizable_panels",
+      "frontend_package_json_react_resizable_panels"
+    ],
+    "146": [
+      "frontend_package_dependencies_react_router_dom",
+      "frontend_package_json_react_router_dom"
+    ],
+    "147": [
+      "frontend_package_dependencies_react_three_drei",
+      "frontend_package_json_react_three_drei"
+    ],
+    "148": [
+      "frontend_package_dependencies_react_three_fiber",
+      "frontend_package_json_react_three_fiber"
+    ],
+    "149": [
+      "frontend_package_dependencies_recharts",
+      "frontend_package_json_recharts"
+    ],
+    "150": [
+      "frontend_package_dependencies_sonner",
+      "frontend_package_json_sonner"
+    ],
+    "151": [
+      "frontend_package_dependencies_tailwind_merge",
+      "frontend_package_json_tailwind_merge"
+    ],
+    "152": [
+      "frontend_package_dependencies_tailwindcss_animate",
+      "frontend_package_json_tailwindcss_animate"
+    ],
+    "153": [
+      "frontend_package_dependencies_tanstack_react_query",
+      "frontend_package_json_tanstack_react_query"
+    ],
+    "154": [
+      "frontend_package_dependencies_three",
+      "frontend_package_json_three"
+    ],
+    "155": [
+      "frontend_package_dependencies_types_three",
+      "frontend_package_json_types_three"
+    ],
+    "156": [
+      "frontend_package_dependencies_vaul",
+      "frontend_package_json_vaul"
+    ],
+    "157": [
+      "frontend_package_dependencies_zod",
+      "frontend_package_json_zod"
+    ],
+    "158": [
+      "frontend_package_devdependencies_eslint",
+      "frontend_package_json_eslint"
+    ],
+    "159": [
+      "frontend_package_devdependencies_eslint_js",
+      "frontend_package_json_eslint_js"
+    ],
+    "160": [
+      "frontend_package_devdependencies_eslint_plugin_react_hooks",
+      "frontend_package_json_eslint_plugin_react_hooks"
+    ],
+    "161": [
+      "frontend_package_devdependencies_eslint_plugin_react_refresh",
+      "frontend_package_json_eslint_plugin_react_refresh"
+    ],
+    "162": [
+      "frontend_package_devdependencies_globals",
+      "frontend_package_json_globals"
+    ],
+    "163": [
+      "frontend_package_devdependencies_jsdom",
+      "frontend_package_json_jsdom"
+    ],
+    "164": [
+      "frontend_package_devdependencies_postcss",
+      "frontend_package_json_postcss"
+    ],
+    "165": [
+      "frontend_package_devdependencies_tailwindcss",
+      "frontend_package_json_tailwindcss"
+    ],
+    "166": [
+      "frontend_package_devdependencies_tailwindcss_typography",
+      "frontend_package_json_tailwindcss_typography"
+    ],
+    "167": [
+      "frontend_package_devdependencies_testing_library_jest_dom",
+      "frontend_package_json_testing_library_jest_dom"
+    ],
+    "168": [
+      "frontend_package_devdependencies_types_react",
+      "frontend_package_json_types_react"
+    ],
+    "169": [
+      "frontend_package_devdependencies_typescript",
+      "frontend_package_json_typescript"
+    ],
+    "170": [
+      "frontend_package_devdependencies_typescript_eslint",
+      "frontend_package_json_typescript_eslint"
+    ],
+    "171": [
+      "frontend_package_devdependencies_vite",
+      "frontend_package_json_vite"
+    ],
+    "172": [
+      "frontend_package_devdependencies_vitejs_plugin_react_swc",
+      "frontend_package_json_vitejs_plugin_react_swc"
+    ],
+    "173": [
+      "frontend_package_devdependencies_vitest",
+      "frontend_package_json_vitest"
+    ],
+    "174": [
+      "frontend_readme_doc",
+      "frontend_readme_lovable_origin"
+    ],
+    "175": [
+      "portal_dashboard_check_dashboard",
+      "portal_dashboard_check_dashboard_main"
+    ],
+    "176": [
+      "portal_dashboard_package_dependencies_framer_motion",
+      "portal_dashboard_package_json_framer_motion"
+    ],
+    "177": [
+      "portal_dashboard_package_dependencies_hookform_resolvers",
+      "portal_dashboard_package_json_hookform_resolvers"
+    ],
+    "178": [
+      "portal_dashboard_package_dependencies_lucide_react",
+      "portal_dashboard_package_json_lucide_react"
+    ],
+    "179": [
+      "portal_dashboard_package_dependencies_radix_ui_react_dialog",
+      "portal_dashboard_package_json_radix_ui_react_dialog"
+    ],
+    "180": [
+      "portal_dashboard_package_dependencies_radix_ui_react_dropdown_menu",
+      "portal_dashboard_package_json_radix_ui_react_dropdown_menu"
+    ],
+    "181": [
+      "portal_dashboard_package_dependencies_radix_ui_react_separator",
+      "portal_dashboard_package_json_radix_ui_react_separator"
+    ],
+    "182": [
+      "portal_dashboard_package_dependencies_radix_ui_react_slot",
+      "portal_dashboard_package_json_radix_ui_react_slot"
+    ],
+    "183": [
+      "portal_dashboard_package_dependencies_radix_ui_react_tabs",
+      "portal_dashboard_package_json_radix_ui_react_tabs"
+    ],
+    "184": [
+      "portal_dashboard_package_dependencies_react_dom",
+      "portal_dashboard_package_json_react_dom"
+    ],
+    "185": [
+      "portal_dashboard_package_dependencies_react_router_dom",
+      "portal_dashboard_package_json_react_router_dom"
+    ],
+    "186": [
+      "portal_dashboard_package_dependencies_tailwindcss_animate",
+      "portal_dashboard_package_json_tailwindcss_animate"
+    ],
+    "187": [
+      "portal_dashboard_package_dependencies_tanstack_react_query",
+      "portal_dashboard_package_json_tanstack_react_query"
+    ],
+    "188": [
+      "portal_dashboard_src_css_d",
+      "portal_dashboard_src_css_d_css"
+    ],
+    "189": [
+      "portal_landing_package_dependencies_class_variance_authority",
+      "portal_landing_package_json_class_variance_authority"
+    ],
+    "190": [
+      "portal_landing_package_dependencies_clsx",
+      "portal_landing_package_json_clsx"
+    ],
+    "191": [
+      "portal_landing_package_dependencies_date_fns",
+      "portal_landing_package_json_date_fns"
+    ],
+    "192": [
+      "portal_landing_package_dependencies_embla_carousel_react",
+      "portal_landing_package_json_embla_carousel_react"
+    ],
+    "193": [
+      "portal_landing_package_dependencies_hookform_resolvers",
+      "portal_landing_package_json_hookform_resolvers"
+    ],
+    "194": [
+      "portal_landing_package_dependencies_input_otp",
+      "portal_landing_package_json_input_otp"
+    ],
+    "195": [
+      "portal_landing_package_dependencies_lucide_react",
+      "portal_landing_package_json_lucide_react"
+    ],
+    "196": [
+      "portal_landing_package_dependencies_next_themes",
+      "portal_landing_package_json_next_themes"
+    ],
+    "197": [
+      "portal_landing_package_dependencies_radix_ui_react_aspect_ratio",
+      "portal_landing_package_json_radix_ui_react_aspect_ratio"
+    ],
+    "198": [
+      "portal_landing_package_dependencies_radix_ui_react_avatar",
+      "portal_landing_package_json_radix_ui_react_avatar"
+    ],
+    "199": [
+      "portal_landing_package_dependencies_radix_ui_react_checkbox",
+      "portal_landing_package_json_radix_ui_react_checkbox"
+    ],
+    "200": [
+      "portal_landing_package_dependencies_radix_ui_react_collapsible",
+      "portal_landing_package_json_radix_ui_react_collapsible"
+    ],
+    "201": [
+      "portal_landing_package_dependencies_radix_ui_react_dialog",
+      "portal_landing_package_json_radix_ui_react_dialog"
+    ],
+    "202": [
+      "portal_landing_package_dependencies_radix_ui_react_dropdown_menu",
+      "portal_landing_package_json_radix_ui_react_dropdown_menu"
+    ],
+    "203": [
+      "portal_landing_package_dependencies_radix_ui_react_hover_card",
+      "portal_landing_package_json_radix_ui_react_hover_card"
+    ],
+    "204": [
+      "portal_landing_package_dependencies_radix_ui_react_label",
+      "portal_landing_package_json_radix_ui_react_label"
+    ],
+    "205": [
+      "portal_landing_package_dependencies_radix_ui_react_menubar",
+      "portal_landing_package_json_radix_ui_react_menubar"
+    ],
+    "206": [
+      "portal_landing_package_dependencies_radix_ui_react_navigation_menu",
+      "portal_landing_package_json_radix_ui_react_navigation_menu"
+    ],
+    "207": [
+      "portal_landing_package_dependencies_radix_ui_react_popover",
+      "portal_landing_package_json_radix_ui_react_popover"
+    ],
+    "208": [
+      "portal_landing_package_dependencies_radix_ui_react_progress",
+      "portal_landing_package_json_radix_ui_react_progress"
+    ],
+    "209": [
+      "portal_landing_package_dependencies_radix_ui_react_radio_group",
+      "portal_landing_package_json_radix_ui_react_radio_group"
+    ],
+    "210": [
+      "portal_landing_package_dependencies_radix_ui_react_scroll_area",
+      "portal_landing_package_json_radix_ui_react_scroll_area"
+    ],
+    "211": [
+      "portal_landing_package_dependencies_radix_ui_react_select",
+      "portal_landing_package_json_radix_ui_react_select"
+    ],
+    "212": [
+      "portal_landing_package_dependencies_radix_ui_react_separator",
+      "portal_landing_package_json_radix_ui_react_separator"
+    ],
+    "213": [
+      "portal_landing_package_dependencies_radix_ui_react_slider",
+      "portal_landing_package_json_radix_ui_react_slider"
+    ],
+    "214": [
+      "portal_landing_package_dependencies_radix_ui_react_slot",
+      "portal_landing_package_json_radix_ui_react_slot"
+    ],
+    "215": [
+      "portal_landing_package_dependencies_radix_ui_react_switch",
+      "portal_landing_package_json_radix_ui_react_switch"
+    ],
+    "216": [
+      "portal_landing_package_dependencies_radix_ui_react_tabs",
+      "portal_landing_package_json_radix_ui_react_tabs"
+    ],
+    "217": [
+      "portal_landing_package_dependencies_radix_ui_react_toast",
+      "portal_landing_package_json_radix_ui_react_toast"
+    ],
+    "218": [
+      "portal_landing_package_dependencies_radix_ui_react_toggle",
+      "portal_landing_package_json_radix_ui_react_toggle"
+    ],
+    "219": [
+      "portal_landing_package_dependencies_radix_ui_react_toggle_group",
+      "portal_landing_package_json_radix_ui_react_toggle_group"
+    ],
+    "220": [
+      "portal_landing_package_dependencies_radix_ui_react_tooltip",
+      "portal_landing_package_json_radix_ui_react_tooltip"
+    ],
+    "221": [
+      "portal_landing_package_dependencies_react",
+      "portal_landing_package_json_react"
+    ],
+    "222": [
+      "portal_landing_package_dependencies_react_day_picker",
+      "portal_landing_package_json_react_day_picker"
+    ],
+    "223": [
+      "portal_landing_package_dependencies_react_dom",
+      "portal_landing_package_json_react_dom"
+    ],
+    "224": [
+      "portal_landing_package_dependencies_react_resizable_panels",
+      "portal_landing_package_json_react_resizable_panels"
+    ],
+    "225": [
+      "portal_landing_package_dependencies_react_router_dom",
+      "portal_landing_package_json_react_router_dom"
+    ],
+    "226": [
+      "portal_landing_package_dependencies_react_three_drei",
+      "portal_landing_package_json_react_three_drei"
+    ],
+    "227": [
+      "portal_landing_package_dependencies_react_three_fiber",
+      "portal_landing_package_json_react_three_fiber"
+    ],
+    "228": [
+      "portal_landing_package_dependencies_recharts",
+      "portal_landing_package_json_recharts"
+    ],
+    "229": [
+      "portal_landing_package_dependencies_sonner",
+      "portal_landing_package_json_sonner"
+    ],
+    "230": [
+      "portal_landing_package_dependencies_tailwind_merge",
+      "portal_landing_package_json_tailwind_merge"
+    ],
+    "231": [
+      "portal_landing_package_dependencies_tailwindcss_animate",
+      "portal_landing_package_json_tailwindcss_animate"
+    ],
+    "232": [
+      "portal_landing_package_dependencies_tanstack_react_query",
+      "portal_landing_package_json_tanstack_react_query"
+    ],
+    "233": [
+      "portal_landing_package_dependencies_three",
+      "portal_landing_package_json_three"
+    ],
+    "234": [
+      "portal_landing_package_dependencies_types_three",
+      "portal_landing_package_json_types_three"
+    ],
+    "235": [
+      "portal_landing_package_dependencies_vaul",
+      "portal_landing_package_json_vaul"
+    ],
+    "236": [
+      "portal_landing_package_dependencies_zod",
+      "portal_landing_package_json_zod"
+    ],
+    "237": [
+      "portal_landing_package_devdependencies_eslint",
+      "portal_landing_package_json_eslint"
+    ],
+    "238": [
+      "portal_landing_package_devdependencies_eslint_js",
+      "portal_landing_package_json_eslint_js"
+    ],
+    "239": [
+      "portal_landing_package_devdependencies_eslint_plugin_react_hooks",
+      "portal_landing_package_json_eslint_plugin_react_hooks"
+    ],
+    "240": [
+      "portal_landing_package_devdependencies_eslint_plugin_react_refresh",
+      "portal_landing_package_json_eslint_plugin_react_refresh"
+    ],
+    "241": [
+      "portal_landing_package_devdependencies_globals",
+      "portal_landing_package_json_globals"
+    ],
+    "242": [
+      "portal_landing_package_devdependencies_postcss",
+      "portal_landing_package_json_postcss"
+    ],
+    "243": [
+      "portal_landing_package_devdependencies_tailwindcss",
+      "portal_landing_package_json_tailwindcss"
+    ],
+    "244": [
+      "portal_landing_package_devdependencies_tailwindcss_typography",
+      "portal_landing_package_json_tailwindcss_typography"
+    ],
+    "245": [
+      "portal_landing_package_devdependencies_testing_library_jest_dom",
+      "portal_landing_package_json_testing_library_jest_dom"
+    ],
+    "246": [
+      "portal_landing_package_devdependencies_testing_library_react",
+      "portal_landing_package_json_testing_library_react"
+    ],
+    "247": [
+      "portal_landing_package_devdependencies_types_node",
+      "portal_landing_package_json_types_node"
+    ],
+    "248": [
+      "portal_landing_package_devdependencies_types_react_dom",
+      "portal_landing_package_json_types_react_dom"
+    ],
+    "249": [
+      "portal_landing_package_devdependencies_typescript",
+      "portal_landing_package_json_typescript"
+    ],
+    "250": [
+      "portal_landing_package_devdependencies_typescript_eslint",
+      "portal_landing_package_json_typescript_eslint"
+    ],
+    "251": [
+      "portal_landing_package_devdependencies_vite",
+      "portal_landing_package_json_vite"
+    ],
+    "252": [
+      "portal_landing_package_devdependencies_vitest",
+      "portal_landing_package_json_vitest"
+    ],
+    "253": [
+      "portal_landing_public_favicon",
+      "portal_landing_public_og_image"
+    ],
+    "254": [
+      "asset-dashboard-favicon"
+    ],
+    "255": [
+      "asset-landing-favicon"
+    ],
+    "256": [
+      "asset-landing-og-image"
+    ],
+    "257": [
+      "asset-landing-placeholder"
+    ],
+    "258": [
+      "client_login_url_jpeg"
+    ],
+    "259": [
+      "frontend_eslint_config"
+    ],
+    "260": [
+      "frontend_postcss_config"
+    ],
+    "261": [
+      "frontend_public_og_image"
+    ],
+    "262": [
+      "frontend_public_placeholder"
+    ],
+    "263": [
+      "frontend_src_assets_aligner_closeup"
+    ],
+    "264": [
+      "frontend_src_assets_aligner_product"
+    ],
+    "265": [
+      "frontend_src_assets_dentist_aligner"
+    ],
+    "266": [
+      "frontend_src_assets_dentist_consult"
+    ],
+    "267": [
+      "frontend_src_assets_hafiz_muhammad_ali"
+    ],
+    "268": [
+      "frontend_src_assets_hero_bg"
+    ],
+    "269": [
+      "frontend_src_assets_hero_woman"
+    ],
+    "270": [
+      "frontend_src_assets_woman_cta"
+    ],
+    "271": [
+      "frontend_src_assets_woman_howitworks"
+    ],
+    "272": [
+      "frontend_src_assets_woman_testimonials"
+    ],
+    "273": [
+      "frontend_src_components_ui_aspect_ratio"
+    ],
+    "274": [
+      "frontend_src_components_ui_collapsible"
+    ],
+    "275": [
+      "frontend_src_test_example_test"
+    ],
+    "276": [
+      "frontend_src_test_setup"
+    ],
+    "277": [
+      "frontend_src_vite_env_d"
+    ],
+    "278": [
+      "frontend_tailwind_config"
+    ],
+    "279": [
+      "frontend_vite_config"
+    ],
+    "280": [
+      "frontend_vitest_config"
+    ],
+    "281": [
+      "image_create_user_form"
+    ],
+    "282": [
+      "image_dashboard_screenshot"
+    ],
+    "283": [
+      "image_my_cases_ui"
+    ],
+    "284": [
+      "image_permissions_list"
+    ],
+    "285": [
+      "image_role_assigning"
+    ],
+    "286": [
+      "portal_dashboard_postcss_config"
+    ],
+    "287": [
+      "portal_dashboard_public_favicon"
+    ],
+    "288": [
+      "portal_dashboard_tailwind_config"
+    ],
+    "289": [
+      "portal_dashboard_vite_config"
+    ],
+    "290": [
+      "portal_landing_eslint_config"
+    ],
+    "291": [
+      "portal_landing_postcss_config"
+    ],
+    "292": [
+      "portal_landing_public_placeholder"
+    ],
+    "293": [
+      "portal_landing_src_components_ui_aspect_ratio"
+    ],
+    "294": [
+      "portal_landing_src_components_ui_collapsible"
+    ],
+    "295": [
+      "portal_landing_src_test_example_test"
+    ],
+    "296": [
+      "portal_landing_src_test_setup"
+    ],
+    "297": [
+      "portal_landing_src_vite_env_d"
+    ],
+    "298": [
+      "portal_landing_tailwind_config"
+    ],
+    "299": [
+      "portal_landing_vite_config"
+    ],
+    "300": [
+      "portal_landing_vitest_config"
+    ],
+    "301": [
+      "portal_landing_src_components_ui_avatar",
+      "portal_landing_src_components_ui_avatar_avatar",
+      "portal_landing_src_components_ui_avatar_avatarfallback",
+      "portal_landing_src_components_ui_avatar_avatarimage"
+    ],
+    "302": [
+      "portal_landing_src_components_ui_tabs",
+      "portal_landing_src_components_ui_tabs_tabscontent",
+      "portal_landing_src_components_ui_tabs_tabslist",
+      "portal_landing_src_components_ui_tabs_tabstrigger"
+    ]
+  },
+  "cohesion": {
+    "0": 0.05929989550679206,
+    "1": 0.07617051013277429,
+    "2": 0.07926829268292683,
+    "3": 0.046464646464646465,
+    "4": 0.06156156156156156,
+    "5": 0.058823529411764705,
+    "6": 0.06156156156156156,
+    "7": 0.07765151515151515,
+    "8": 0.07586206896551724,
+    "9": 0.08558558558558559,
+    "10": 0.11904761904761904,
+    "11": 0.15873015873015872,
+    "12": 0.07692307692307693,
+    "13": 0.07692307692307693,
+    "14": 0.08,
+    "15": 0.1541501976284585,
+    "16": 0.20948616600790515,
+    "17": 0.12105263157894737,
+    "18": 0.0960591133004926,
+    "19": 0.12105263157894737,
+    "20": 0.19298245614035087,
+    "21": 0.17543859649122806,
+    "22": 0.10526315789473684,
+    "23": 0.10526315789473684,
+    "24": 0.1503267973856209,
+    "25": 0.13071895424836602,
+    "26": 0.11764705882352941,
+    "27": 0.1111111111111111,
+    "28": 0.16339869281045752,
+    "29": 0.1111111111111111,
+    "30": 0.11764705882352941,
+    "31": 0.1111111111111111,
+    "32": 0.10526315789473684,
+    "33": 0.1111111111111111,
+    "34": 0.11764705882352941,
+    "35": 0.11764705882352941,
+    "36": 0.2222222222222222,
+    "37": 0.17647058823529413,
+    "38": 0.125,
+    "39": 0.26666666666666666,
+    "40": 0.1619047619047619,
+    "41": 0.14285714285714285,
+    "42": 0.14285714285714285,
+    "43": 0.14285714285714285,
+    "44": 0.15384615384615385,
+    "45": 0.19230769230769232,
+    "46": 0.20512820512820512,
+    "47": 0.15384615384615385,
+    "48": 0.1794871794871795,
+    "49": 0.16666666666666666,
+    "50": 0.16666666666666666,
+    "51": 0.16666666666666666,
+    "52": 0.16666666666666666,
+    "53": 0.16666666666666666,
+    "54": 0.17142857142857143,
+    "55": 0.18181818181818182,
+    "56": 0.18181818181818182,
+    "57": 0.18181818181818182,
+    "58": 0.18181818181818182,
+    "59": 0.2727272727272727,
+    "60": 0.18181818181818182,
+    "61": 0.18181818181818182,
+    "62": 0.24444444444444444,
+    "63": 0.2,
+    "64": 0.2,
+    "65": 0.26666666666666666,
+    "66": 0.2,
+    "67": 0.2,
+    "68": 0.2222222222222222,
+    "69": 0.2222222222222222,
+    "70": 0.2222222222222222,
+    "71": 0.2777777777777778,
+    "72": 0.2222222222222222,
+    "73": 0.2222222222222222,
+    "74": 0.2222222222222222,
+    "75": 0.2222222222222222,
+    "76": 0.25,
+    "77": 0.19230769230769232,
+    "78": 0.3055555555555556,
+    "79": 0.25,
+    "80": 0.25,
+    "81": 0.32142857142857145,
+    "82": 0.25,
+    "83": 0.25,
+    "84": 0.25,
+    "85": 0.3333333333333333,
+    "86": 0.2857142857142857,
+    "87": 0.2857142857142857,
+    "88": 0.2857142857142857,
+    "89": 0.3333333333333333,
+    "90": 0.4,
+    "91": 0.3333333333333333,
+    "92": 0.5,
+    "93": 0.4,
+    "94": 0.05263157894736842,
+    "95": 0.4,
+    "96": 0.4,
+    "97": 0.3333333333333333,
+    "98": 0.4,
+    "99": 0.5,
+    "100": 0.5,
+    "101": 0.5,
+    "102": 0.6666666666666666,
+    "103": 0.6666666666666666,
+    "104": 0.6666666666666666,
+    "105": 0.6666666666666666,
+    "106": 0.6666666666666666,
+    "107": 1.0,
+    "108": 1.0,
+    "109": 1.0,
+    "110": 1.0,
+    "111": 1.0,
+    "112": 1.0,
+    "113": 1.0,
+    "114": 1.0,
+    "115": 1.0,
+    "116": 1.0,
+    "117": 1.0,
+    "118": 1.0,
+    "119": 1.0,
+    "120": 1.0,
+    "121": 1.0,
+    "122": 1.0,
+    "123": 1.0,
+    "124": 1.0,
+    "125": 1.0,
+    "126": 1.0,
+    "127": 1.0,
+    "128": 1.0,
+    "129": 1.0,
+    "130": 1.0,
+    "131": 1.0,
+    "132": 1.0,
+    "133": 1.0,
+    "134": 1.0,
+    "135": 1.0,
+    "136": 1.0,
+    "137": 1.0,
+    "138": 1.0,
+    "139": 1.0,
+    "140": 1.0,
+    "141": 1.0,
+    "142": 1.0,
+    "143": 1.0,
+    "144": 1.0,
+    "145": 1.0,
+    "146": 1.0,
+    "147": 1.0,
+    "148": 1.0,
+    "149": 1.0,
+    "150": 1.0,
+    "151": 1.0,
+    "152": 1.0,
+    "153": 1.0,
+    "154": 1.0,
+    "155": 1.0,
+    "156": 1.0,
+    "157": 1.0,
+    "158": 1.0,
+    "159": 1.0,
+    "160": 1.0,
+    "161": 1.0,
+    "162": 1.0,
+    "163": 1.0,
+    "164": 1.0,
+    "165": 1.0,
+    "166": 1.0,
+    "167": 1.0,
+    "168": 1.0,
+    "169": 1.0,
+    "170": 1.0,
+    "171": 1.0,
+    "172": 1.0,
+    "173": 1.0,
+    "174": 1.0,
+    "175": 1.0,
+    "176": 1.0,
+    "177": 1.0,
+    "178": 1.0,
+    "179": 1.0,
+    "180": 1.0,
+    "181": 1.0,
+    "182": 1.0,
+    "183": 1.0,
+    "184": 1.0,
+    "185": 1.0,
+    "186": 1.0,
+    "187": 1.0,
+    "188": 1.0,
+    "189": 1.0,
+    "190": 1.0,
+    "191": 1.0,
+    "192": 1.0,
+    "193": 1.0,
+    "194": 1.0,
+    "195": 1.0,
+    "196": 1.0,
+    "197": 1.0,
+    "198": 1.0,
+    "199": 1.0,
+    "200": 1.0,
+    "201": 1.0,
+    "202": 1.0,
+    "203": 1.0,
+    "204": 1.0,
+    "205": 1.0,
+    "206": 1.0,
+    "207": 1.0,
+    "208": 1.0,
+    "209": 1.0,
+    "210": 1.0,
+    "211": 1.0,
+    "212": 1.0,
+    "213": 1.0,
+    "214": 1.0,
+    "215": 1.0,
+    "216": 1.0,
+    "217": 1.0,
+    "218": 1.0,
+    "219": 1.0,
+    "220": 1.0,
+    "221": 1.0,
+    "222": 1.0,
+    "223": 1.0,
+    "224": 1.0,
+    "225": 1.0,
+    "226": 1.0,
+    "227": 1.0,
+    "228": 1.0,
+    "229": 1.0,
+    "230": 1.0,
+    "231": 1.0,
+    "232": 1.0,
+    "233": 1.0,
+    "234": 1.0,
+    "235": 1.0,
+    "236": 1.0,
+    "237": 1.0,
+    "238": 1.0,
+    "239": 1.0,
+    "240": 1.0,
+    "241": 1.0,
+    "242": 1.0,
+    "243": 1.0,
+    "244": 1.0,
+    "245": 1.0,
+    "246": 1.0,
+    "247": 1.0,
+    "248": 1.0,
+    "249": 1.0,
+    "250": 1.0,
+    "251": 1.0,
+    "252": 1.0,
+    "253": 1.0,
+    "254": 1.0,
+    "255": 1.0,
+    "256": 1.0,
+    "257": 1.0,
+    "258": 1.0,
+    "259": 1.0,
+    "260": 1.0,
+    "261": 1.0,
+    "262": 1.0,
+    "263": 1.0,
+    "264": 1.0,
+    "265": 1.0,
+    "266": 1.0,
+    "267": 1.0,
+    "268": 1.0,
+    "269": 1.0,
+    "270": 1.0,
+    "271": 1.0,
+    "272": 1.0,
+    "273": 1.0,
+    "274": 1.0,
+    "275": 1.0,
+    "276": 1.0,
+    "277": 1.0,
+    "278": 1.0,
+    "279": 1.0,
+    "280": 1.0,
+    "281": 1.0,
+    "282": 1.0,
+    "283": 1.0,
+    "284": 1.0,
+    "285": 1.0,
+    "286": 1.0,
+    "287": 1.0,
+    "288": 1.0,
+    "289": 1.0,
+    "290": 1.0,
+    "291": 1.0,
+    "292": 1.0,
+    "293": 1.0,
+    "294": 1.0,
+    "295": 1.0,
+    "296": 1.0,
+    "297": 1.0,
+    "298": 1.0,
+    "299": 1.0,
+    "300": 1.0,
+    "301": 0.5,
+    "302": 0.5
+  },
+  "gods": [
+    {
+      "id": "frontend_src_lib_utils_cn",
+      "label": "cn()",
+      "degree": 70
+    },
+    {
+      "id": "portal_landing_src_lib_utils_cn",
+      "label": "cn()",
+      "degree": 70
+    },
+    {
+      "id": "docs_recon_casesportal_app_doc",
+      "label": "CasesPortal live recon — read-only application documentation",
+      "degree": 56
+    },
+    {
+      "id": "docs_casesportal_blueprint_doc",
+      "label": "CasesPortal Blueprint — Canonical Rebuild Specification",
+      "degree": 32
+    },
+    {
+      "id": "portal_dashboard_src_context_authcontext_useauth",
+      "label": "useAuth()",
+      "degree": 24
+    },
+    {
+      "id": "frontend_src_components_ui_scrollreveal_scrollreveal",
+      "label": "ScrollReveal()",
+      "degree": 21
+    },
+    {
+      "id": "frontend_tsconfig_app_compileroptions",
+      "label": "compilerOptions",
+      "degree": 19
+    },
+    {
+      "id": "portal_landing_tsconfig_app_compileroptions",
+      "label": "compilerOptions",
+      "degree": 19
+    },
+    {
+      "id": "portal_dashboard_tsconfig_compileroptions",
+      "label": "compilerOptions",
+      "degree": 19
+    },
+    {
+      "id": "docs_recon_casesportal_app_api_reference",
+      "label": "55 API URL templates extracted from main.da2683a6.js",
+      "degree": 18
+    }
+  ],
+  "surprises": [
+    {
+      "source": "robots.txt for ClearAlignersHub landing",
+      "target": "robots.txt for clearalignershub.com",
+      "source_files": [
+        "portal/landing/public/robots.txt",
+        "frontend/public/robots.txt"
+      ],
+      "confidence": "INFERRED",
+      "relation": "semantically_similar_to",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; semantically similar concepts with no structural link"
+    },
+    {
+      "source": "Theme migrated from dark/futuristic to olive/white from clearalignershub.com",
+      "target": "Clear Aligners Hub brand promise: precision 3D planning, 150+ orthodontists in 20+ countries",
+      "source_files": [
+        "portal/IMPLEMENTATION_LOG.md",
+        "frontend/index.html"
+      ],
+      "confidence": "INFERRED",
+      "relation": "conceptually_related_to",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories"
+    },
+    {
+      "source": "Landing value props: 48-hour delivery, ±0.05mm accuracy, scan-to-visualization",
+      "target": "Clear Aligners Hub brand promise: precision 3D planning, 150+ orthodontists in 20+ countries",
+      "source_files": [
+        "portal/landing/index.html",
+        "frontend/index.html"
+      ],
+      "confidence": "INFERRED",
+      "relation": "conceptually_related_to",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories"
+    },
+    {
+      "source": "Clear Aligners Hub marketing site entry HTML",
+      "target": "ClearAlignersHub landing entry HTML",
+      "source_files": [
+        "frontend/index.html",
+        "portal/landing/index.html"
+      ],
+      "confidence": "INFERRED",
+      "relation": "conceptually_related_to",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories"
+    },
+    {
+      "source": "crudRouter()",
+      "target": "requireAuth()",
+      "source_files": [
+        "portal/backend/src/lib/crud.ts",
+        "portal/backend/src/lib/auth.ts"
+      ],
+      "confidence": "INFERRED",
+      "relation": "indirect_call",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
+    }
+  ],
+  "questions": [
+    {
+      "type": "ambiguous_edge",
+      "question": "What is the exact relationship between `Home page (/)` and `Lovable scaffold placeholder graphic`?",
+      "why": "Edge tagged AMBIGUOUS (relation: related to) - confidence is low."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `cn()` connect `cn` to `frontend/src/components/ui/sidebar.tsx`, `frontend/src/components/ui/carousel.tsx`, `frontend/src/hooks/use-toast.ts`, `frontend/src/components/ui/command.tsx`, `frontend/src/components/ui/form.tsx`, `frontend/src/components/ui/menubar.tsx`, `frontend/src/components/ui/chart.tsx`, `frontend/src/components/ui/context-menu.tsx`, `frontend/src/components/ui/dropdown-menu.tsx`, `frontend/src/components/ui/sheet.tsx`, `frontend/src/components/ui/table.tsx`, `frontend/src/components/ui/navigation-menu.tsx`, `frontend/src/components/ui/select.tsx`, `frontend/src/components/ui/card.tsx`, `frontend/src/lib/utils.ts`, `frontend/src/components/ui/toggle-group.tsx`, `frontend/src/components/ui/input-otp.tsx`, `frontend/src/components/ui/tabs.tsx`, `frontend/src/components/ui/badge.tsx`?",
+      "why": "High betweenness centrality (0.022) - this node is a cross-community bridge."
+    },
+    {
+      "type": "isolated_nodes",
+      "question": "What connects `CrudConfig`, `Delegate`, `PageParams` to the rest of the system?",
+      "why": "968 weakly-connected nodes found - possible documentation gaps or missing edges."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `CasesPortal live recon — read-only application documentation` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.05929989550679206 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "ambiguous_edge",
+      "question": "What is the exact relationship between `User Role / Client Login Uri field pair` and `Create User form`?",
+      "why": "Edge tagged AMBIGUOUS (relation: related to) - confidence is low."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `cn()` connect `cn` to `landing/src/lib/utils.ts`, `landing/src/components/ui/sidebar.tsx`, `landing/src/components/ui/command.tsx`, `landing/src/components/ui/sheet.tsx`, `landing/src/components/ui/form.tsx`, `landing/src/components/ui/carousel.tsx`, `landing/src/components/ui/avatar.tsx`, `landing/src/components/ui/tabs.tsx`, `landing/src/components/ui/menubar.tsx`, `landing/src/components/ui/chart.tsx`, `landing/src/components/ui/toast.tsx`, `landing/src/components/ui/context-menu.tsx`, `landing/src/components/ui/dropdown-menu.tsx`, `landing/src/components/ui/table.tsx`, `landing/src/components/ui/breadcrumb.tsx`, `landing/src/components/ui/navigation-menu.tsx`, `landing/src/components/ui/select.tsx`, `landing/src/components/ui/card.tsx`, `landing/src/components/ui/toggle-group.tsx`, `landing/src/components/ui/alert.tsx`, `landing/src/components/ui/badge.tsx`?",
+      "why": "High betweenness centrality (0.013) - this node is a cross-community bridge."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `useAuth` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.07617051013277429 - nodes in this community are weakly interconnected."
+    }
+  ]
+}

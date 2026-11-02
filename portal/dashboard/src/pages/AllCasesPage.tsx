@@ -9,16 +9,19 @@
 // ('Search  by patien name' has a double space + missing 't'), quick-filter
 // labels, `Select ` trailing space (status select, from status module).
 //
-// Writes: this screen is read-only. Row links only (§1 "POST-only writes" —
-// no GET-mutation side effects anywhere here). Whole row + Case Id link
-// navigate to case detail (user decision 2026-10-20).
+// Writes: Delete only, gated on patient-cases-delete (2026-10-26 user request).
+// Edit is a plain Link; no other write surface here. Whole row + Case Id link
+// navigate to case detail (user decision 2026-10-20). View row-link removed
+// (2026-10-26 — row click + Case Id link already reach detail).
 
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, patientCases, type LaravelPaginator, type PatientCaseListRow } from '../api'
 import { MAP_B, MAP_CASE_TYPES, mapFAOptions } from '../status'
-import { fmtCountdown, fmtKarachi, remainingMs, timeColorClass } from '../lib/caseDisplay'
+import { fmtCountdown, fmtKarachiDate, remainingMs, timeColorClass } from '../lib/caseDisplay'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../components/Toast'
+import { useConfirm } from '../components/ConfirmDialog'
 import { SortHeader, nextSort, type SortState } from '../components/SortHeader'
 
 // Applied filter set — keys mirror CaseListQuery (only supplied keys hit the
@@ -65,11 +68,14 @@ const PAGE_SIZES = [5, 10, 20, 50, 100] as const
 export default function AllCasesPage() {
   const { user, has } = useAuth()
   const navigate = useNavigate()
-  // RBAC (2026-10-25) — patient-cases-* seed slugs gate Create/View/Edit and
-  // row-click (detail). Omitted-permission users just see fewer controls.
+  const toast = useToast()
+  const { confirm } = useConfirm()
+  // RBAC (2026-10-25) — patient-cases-* seed slugs. Delete added 2026-10-26.
   const canView = has('patient-cases-detail')
   const canEdit = has('patient-cases-update')
   const canCreate = has('patient-cases-store')
+  const canDelete = has('patient-cases-delete')
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   // Route segment → `status` param only (toolbar select → case_completed).
   const { casestatus } = useParams<{ casestatus?: string }>()
 
@@ -123,6 +129,21 @@ export default function AllCasesPage() {
     setSort(next)
     setPage(1)
     void fetchList(1, perPage, applied, next)
+  }
+
+  /** DELETE /patient_cases/:guid behind a confirm (gated on patient-cases-delete, 2026-10-26). */
+  const onDelete = async (row: PatientCaseListRow) => {
+    if (!(await confirm(`Delete case ${row.case_id}?`))) return
+    setDeletingId(row.guid)
+    try {
+      await patientCases.remove(row.guid)
+      toast.success('Case deleted')
+      void fetchList(page, perPage, applied, sort)
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Delete failed')
+    } finally {
+      setDeletingId(null)
+    }
   }
 
   // Load on mount and whenever the route segment changes (tile nav re-enters
@@ -403,7 +424,8 @@ export default function AllCasesPage() {
                     <td className="py-3 px-4 text-[--charcoal] whitespace-nowrap">{c.name}</td>
                     <td className="py-3 px-4 text-[--fg-muted] whitespace-nowrap">{c.email}</td>
                     <td className="py-3 px-4 text-[--fg-muted] whitespace-nowrap">{c.gender}</td>
-                    <td className="py-3 px-4 text-[--fg-muted] font-mono text-xs whitespace-nowrap">{fmtKarachi(c.created_at)}</td>
+                    {/* Date-only (user request 2026-10-26 — no HH:mm:ss in this table). */}
+                    <td className="py-3 px-4 text-[--fg-muted] font-mono text-xs whitespace-nowrap">{fmtKarachiDate(c.created_at)}</td>
                     {/* Literal 'null' when the creator brief is absent (§6). */}
                     <td className="py-3 px-4 text-[--fg-muted] whitespace-nowrap">{c.created_user?.username ?? 'null'}</td>
                     {/* 'First Last' or literal 'null' (§6). */}
@@ -411,15 +433,21 @@ export default function AllCasesPage() {
                       {c.planner ? `${c.planner.first_name} ${c.planner.last_name}` : 'null'}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      {canView && (
-                        <Link to={`/case-detail/${c.guid}`} className="btn btn-ghost btn-sm mr-3">
-                          View
-                        </Link>
-                      )}
                       {canEdit && (
-                        <Link to={`/update-case/${c.guid}`} className="btn btn-secondary btn-sm">
+                        <Link to={`/update-case/${c.guid}`} className="btn btn-secondary btn-sm mr-3">
                           Edit
                         </Link>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          disabled={deletingId === c.guid}
+                          onClick={() => onDelete(c)}
+                          data-testid={`case-delete-${c.guid}`}
+                        >
+                          {deletingId === c.guid ? '…' : 'Delete'}
+                        </button>
                       )}
                     </td>
                   </tr>

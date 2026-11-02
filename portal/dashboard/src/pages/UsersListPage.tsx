@@ -22,7 +22,7 @@ export default function UsersListPage() {
         { key: 'name', header: 'Name', render: (r) => `${r.first_name} ${r.last_name}`, sortKey: 'first_name' },
         { key: 'email', header: 'Email', render: (r) => r.email, sortKey: 'email' },
         { key: 'username', header: 'Username', render: (r) => r.username },
-        { key: 'role', header: 'Role', render: (r) => r.role_id },
+        { key: 'role', header: 'Role', render: (r) => r.role_name ?? '—' },
       ]}
     />
   )

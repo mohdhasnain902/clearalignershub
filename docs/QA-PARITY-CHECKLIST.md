@@ -85,7 +85,8 @@ Smoke each (GET list/detail, POST store/update, DELETE) for happy path + auth re
 
 - [ ] Create required-field validation matches recon §8; `check_case_id` rejects duplicates.
 - [ ] Update preserves guid; files land under `storage/<caseGuid>/`; `/api/files/…` 401s without token.
-- [ ] STL storage-reference select = 10 options verbatim.
+- [x] STL storage-reference select = 10 options verbatim.
+- [x] **STL tiles tile-4 download gate (D11):** each of the 4 STL tiles gates download on its OWN file; bite2-only case → tile 3 "Stl BIte Scan File" shows `—` (no download), tile 4 "Stl BIte Scan File 2" shows filename + working download. **Verified 2026-10-25** — `e2e-stl-files.mjs` Phase C: bite2-only case created via API → tile 3 empty + no download btn, tile 4 filename + download sha256 == source.
 - [ ] Upload cap 200 MB enforced (server rejects oversize with envelope, not crash).
 - [ ] **Case plan editor (FP §8A):** multi-row create posts `p_case_id` + `case_plans` JSON + `ipr_chart_files[i]`; Add More Plan appends rows; Edit posts single-row to `POST /case_plans/upload/:id`; Delete confirms; PDF iframe resolves `${API}/uploads/pdf/${ipr_chart}`; zip dropzone posts field `ipr_chart_zip`.
 - [x] **Approvals (FP §8B):** list Status cell `"1"` → `Approved` else `Cancelled`; create/update multipart fields `p_case_id`, `simulation_link_url`, `status` (`Approve`/`Cancel`), `ipr_chart`, `comments`; detail renders comments **sanitized** (not raw `dangerouslySetInnerHTML`); delete confirms. **Verified 2026-10-17** — `e2e-approvals.mjs` scenario A: 4 verbatim headers, seed via store, detail shows case/simlink/comments (plain text), update to Cancelled, delete removes row, form titles/labels match sic.
@@ -128,6 +129,7 @@ Smoke each (GET list/detail, POST store/update, DELETE) for happy path + auth re
 | D10 | `/case-detail/plan/:id` properly gated on `case-plans-detail` (original comma-operator bug left it open to any authed user); Create Plan button uses same slug (not invented `case-plans-create`) | [x] button slug fixed 2026-10-16 |
 | D12 | `nB({caseId})` slot decoded = CasePlanEditor embed (getCaseDetail→case_plans, "plans" tab, ipr/text_notes/sim-link form) — we mount CasePlanEditor there; parity, closes the FP §7 open item | [x] pinned 2026-10-22 |
 | D13 | 4 `window.confirm` sites replaced with styled `ConfirmDialog` modal (testids confirm-yes/confirm-no/confirm-message; messages byte-identical) | [x] e2e-approvals 2026-10-22 |
+| D11 | STL tile-4 download gate checks its OWN file (`stl_byte_scan_file2`), not `stl_byte_scan_file`. Original's cross-field gate = parity BUG (tile 4 download vanished when bite1 file was absent even though bite2 present). Each tile now gates on its own file; tile shows "—" placeholder + no download when its file is null. | [x] e2e-stl-files Phase C 2026-10-25 |
 
 ## 12. Sign-off
 

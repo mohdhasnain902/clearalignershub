@@ -34,7 +34,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 
 const prisma = new PrismaClient()
 
-const SUPER = 389 // superadmin
+const SUPER = 1 // superadmin
 const CLIENT = 390 // testclient (never a demo clientId — e2e scope pin)
 const PASS = 'E2eShellPass123!' // same as every e2e account — easy manual login
 const HOUR = 3600_000

@@ -107,11 +107,14 @@ export function crudRouter(cfg: CrudConfig): Router {
         return fail(res, 422, parsed.error.issues[0]?.message ?? "Invalid input");
       }
       // Laravel-style unique validation (e.g. "The name has already been taken.")
+      // Spans soft-deleted rows: the DB @unique does too (no partial index),
+      // so filtering deletedAt here would 500 on P2002 for a deleted-held
+      // value (see docs/regression-unique-check-soft-deleted-rows.md).
       if (cfg.uniqueField) {
         const value = parsed.data[cfg.uniqueField.field];
         if (value != null) {
           const dupe = await d.findFirst({
-            where: { deletedAt: null, [cfg.uniqueField.field]: value },
+            where: { [cfg.uniqueField.field]: value },
           });
           if (dupe) return fail(res, 422, cfg.uniqueField.message);
         }
@@ -180,7 +183,12 @@ export function crudRouter(cfg: CrudConfig): Router {
   return router;
 }
 
-// Shared unique-check used by the hand-rolled users router (username/email).
+// Shared unique-check used by the hand-rolled users router (username/email)
+// and by cases.ts (case_id). Spans ALL rows incl. soft-deleted: the DB
+// @unique constraint does too (no partial index), so filtering deletedAt here
+// would let a deleted-held value pass the check and then 500 on P2002
+// (active dupe → 422, deleted dupe → 500 — regression doc
+// docs/regression-unique-check-soft-deleted-rows.md).
 export async function assertUnique(
   delegate: any,
   field: string,
@@ -189,7 +197,7 @@ export async function assertUnique(
   excludeId?: number
 ): Promise<string | null> {
   const hit = await delegate.findFirst({
-    where: { deletedAt: null, [field]: value, ...(excludeId ? { NOT: { id: excludeId } } : {}) },
+    where: { [field]: value, ...(excludeId ? { NOT: { id: excludeId } } : {}) },
   });
   return hit ? message : null;
 }

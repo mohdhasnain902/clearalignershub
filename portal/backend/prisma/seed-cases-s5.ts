@@ -33,7 +33,7 @@ const DOCS = new URL('../../../docs/', import.meta.url).pathname
 const STORAGE = new URL('../storage/', import.meta.url).pathname
 
 // Fixed anchor users created by prisma/seed.ts (RBAC seed).
-const SUPER = 389 // superadmin — created_user.username renders as Clinic
+const SUPER = 1 // superadmin — created_user.username renders as Clinic
 const CLIENT = 390 // testclient — planner + owning client for clinic filter
 
 const HOUR = 3600_000

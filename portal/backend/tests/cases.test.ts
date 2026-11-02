@@ -596,6 +596,35 @@ test("delete: soft-delete → detail 404 + excluded from list; unknown → 404",
   assert.equal(miss.status, 404);
 });
 
+// ---- unique check spans soft-deleted rows ----------------------------------
+// Regression: assertUnique + check_case_id both filtered deletedAt:null while
+// the DB caseId @unique does not → a deleted-held id read exists:false and the
+// store passed the check then 500'd on P2002 (active dupe = 422, deleted
+// dupe = 500). See docs/regression-unique-check-soft-deleted-rows.md.
+test("case_id held by a soft-deleted row → probe exists:true + store/update 422 (not 500)", async () => {
+  const c = await createCase(submitToken, { case_id: "cs-del-uniq" });
+  const del = await call(adminToken, `/api/patient_cases/${c.guid}`, { method: "DELETE" });
+  assert.equal(del.status, 200);
+
+  const probe = await j(await call(submitToken, "/api/check_case_id/cs-del-uniq"));
+  assert.equal(probe.data.exists, true, "probe must span deleted rows (form can't offer an id store rejects)");
+
+  const store = await call(submitToken, "/api/patient_cases/store", {
+    method: "POST",
+    body: multipart({ name: "cs Del Uniq", case_id: "cs-del-uniq" }),
+  });
+  assert.equal(store.status, 422, "was 500 — assertUnique filtered deletedAt then P2002");
+  assert.equal((await j(store)).message, "The case id has already been taken.");
+
+  const other = await createCase(submitToken, { case_id: "cs-del-uniq-other" });
+  const upd = await call(submitToken, `/api/patient_cases/update/${other.guid}`, {
+    method: "POST",
+    body: multipart({ name: "cs Other", case_id: "cs-del-uniq" }),
+  });
+  assert.equal(upd.status, 422);
+  assert.equal((await j(upd)).message, "The case id has already been taken.");
+});
+
 // ---- Q5 case_assign_to ------------------------------------------------------
 test("assign_to: invalid planner / missing target / success sets status 2 + history", async () => {
   const c = await createCase(submitToken, { case_id: "cs-asg-1" });

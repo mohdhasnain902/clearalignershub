@@ -1,0 +1,112 @@
+{
+ "nodes": [
+  {
+   "id": "docs_regression_graphify_cache_root_doc",
+   "label": "Regression log: graphify semantic cache written to wrong path (cache_root contract)",
+   "file_type": "document",
+   "source_file": "docs/regression-graphify-cache-root.md",
+   "source_location": null,
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-08"
+  },
+  {
+   "id": "docs_regression_graphify_cache_root_rootcause",
+   "label": "Root cause: cache_root passed as graphify-out nests entries one level deep; CLI reads <project>/graphify-out/cache (cache_root must be project root)",
+   "file_type": "concept",
+   "source_file": "docs/regression-graphify-cache-root.md",
+   "source_location": "root cause",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-08"
+  },
+  {
+   "id": "docs_regression_graphify_cache_root_fix",
+   "label": "Fix: save/check_semantic_cache with root=cache_root=project root; re-queue semantic_hash=''; verify by diffing graph.json node ids, not hit messages",
+   "file_type": "concept",
+   "source_file": "docs/regression-graphify-cache-root.md",
+   "source_location": "exact fix",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-08"
+  },
+  {
+   "id": "docs_regression_graphify_cache_root_falseverify",
+   "label": "False verification trap: writer and checker sharing the same wrong cache_root agree with each other but both disagree with the CLI",
+   "file_type": "concept",
+   "source_file": "docs/regression-graphify-cache-root.md",
+   "source_location": "why verification lied",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-08"
+  },
+  {
+   "id": "docs_regression_graphify_cache_root_envconstraints",
+   "label": "Env constraints: no real LLM key (GEMINI_API_KEY=dummy for cache-hit runs); ollama label backend needs --model=qwen2.5-coder:3b",
+   "file_type": "concept",
+   "source_file": "docs/regression-graphify-cache-root.md",
+   "source_location": "how tested",
+   "source_url": null,
+   "author": null,
+   "contributor": null,
+   "captured_at": "2026-10-08"
+  }
+ ],
+ "edges": [
+  {
+   "source": "docs_regression_graphify_cache_root_doc",
+   "target": "docs_regression_graphify_cache_root_rootcause",
+   "relation": "documents",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/regression-graphify-cache-root.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_regression_graphify_cache_root_doc",
+   "target": "docs_regression_graphify_cache_root_fix",
+   "relation": "documents",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/regression-graphify-cache-root.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_regression_graphify_cache_root_rootcause",
+   "target": "docs_regression_graphify_cache_root_fix",
+   "relation": "caused",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/regression-graphify-cache-root.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_regression_graphify_cache_root_falseverify",
+   "target": "docs_regression_graphify_cache_root_rootcause",
+   "relation": "related_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/regression-graphify-cache-root.md",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "docs_regression_graphify_cache_root_envconstraints",
+   "target": "docs_regression_graphify_cache_root_fix",
+   "relation": "related_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "docs/regression-graphify-cache-root.md",
+   "source_location": null,
+   "weight": 1.0
+  }
+ ],
+ "hyperedges": []
+}

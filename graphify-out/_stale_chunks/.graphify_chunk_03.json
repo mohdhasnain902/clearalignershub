@@ -1,0 +1,280 @@
+{
+  "nodes": [
+    {
+      "id": "asset-frontend-logo",
+      "label": "Clear Aligners Hub tooth logo",
+      "type": "asset",
+      "description": "Blue-to-cyan gradient tooth outline mark on white, used as the site favicon and rendered in the navbar, footer, and 3D viewer.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/public/logo.png"
+    },
+    {
+      "id": "asset-frontend-og-image",
+      "label": "Open Graph share card",
+      "type": "asset",
+      "description": "Dark mock web-page screenshot with two glowing cyan wireframe teeth and placeholder nav/footer text; wired up as og:image and twitter:image for link previews.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/public/og-image.jpg"
+    },
+    {
+      "id": "asset-frontend-placeholder",
+      "label": "Lovable scaffold placeholder graphic",
+      "type": "asset",
+      "description": "Two-line black text SVG reading 'Your app will live here / Ask Lovable to build it' on white. Not referenced anywhere in src or index.html — an unused scaffold leftover.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/public/placeholder.svg"
+    },
+    {
+      "id": "asset-frontend-aligner-closeup",
+      "label": "Woman holding aligner outdoors (close-up)",
+      "type": "asset",
+      "description": "Photograph of a smiling woman outdoors holding a clear aligner tray up toward the camera, blurred green foliage behind. Not imported anywhere in src — unused asset.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/aligner-closeup.jpeg"
+    },
+    {
+      "id": "asset-frontend-aligner-product",
+      "label": "Aligner product still life",
+      "type": "asset",
+      "description": "Studio shot of a clear aligner tray resting on a beige surface with a soft shadow. Imported by the Clear Aligners product page.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/aligner-product.jpg"
+    },
+    {
+      "id": "asset-frontend-dentist-aligner",
+      "label": "Dentist examining an aligner",
+      "type": "asset",
+      "description": "A dentist in a white coat holds and inspects a clear aligner in a clinic. Imported by the home-page StatsBar and the Partner With Us page.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/dentist-aligner.jpg"
+    },
+    {
+      "id": "asset-frontend-dentist-consult",
+      "label": "Dentist and patient reviewing a 3D scan",
+      "type": "asset",
+      "description": "A dentist shows a patient a 3D teeth scan on a tablet during a consultation. Imported by the About and Clear Aligners pages.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/dentist-consult.jpg"
+    },
+    {
+      "id": "asset-frontend-hafiz-muhammad-ali",
+      "label": "Owner portrait (Hafiz Muhammad Ali)",
+      "type": "asset",
+      "description": "Head-and-shoulders portrait of a young man in a dark coat seated in front of ornate gold carved furniture. Used as the owner/developer photo in OwnerSection.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/hafiz-muhammad-ali.jpg"
+    },
+    {
+      "id": "asset-frontend-hero-bg",
+      "label": "Hero backdrop variant (olive background)",
+      "type": "asset",
+      "description": "AI-generated image of a blonde woman in a white tee holding a clear aligner against a solid olive-green backdrop, with a small watermark glyph bottom-right. Not imported anywhere in src — unused hero-background variant of hero-woman.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/hero-bg.png"
+    },
+    {
+      "id": "asset-frontend-hero-woman",
+      "label": "Hero cut-out of woman with aligner",
+      "type": "asset",
+      "description": "Cut-out photograph (transparent background) of a smiling blonde woman in a white t-shirt holding a clear aligner tray. Imported by the home-page Hero section.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/hero-woman.png"
+    },
+    {
+      "id": "asset-frontend-woman-cta",
+      "label": "Smiling woman holding aligner (CTA)",
+      "type": "asset",
+      "description": "A smiling woman outdoors holds a clear aligner with both hands in front of green foliage. Imported by the home-page CTABanner.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/woman-cta.jpeg"
+    },
+    {
+      "id": "asset-frontend-woman-howitworks",
+      "label": "Woman with aligner (how-it-works style)",
+      "type": "asset",
+      "description": "A smiling woman outdoors holds a clear aligner up in one hand against green foliage. Not imported anywhere in src — unused how-it-works style image.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/woman-howitworks.jpeg"
+    },
+    {
+      "id": "page-home",
+      "label": "Home page (/)",
+      "type": "page",
+      "description": "Marketing home route assembling Hero, TrustStrip, StatsBar, CaseGalleryTeaser, HowItWorksTeaser, ServicesGrid, Testimonials, PortalTeaser, OwnerSection, and CTABanner sections.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/pages/Index.tsx"
+    },
+    {
+      "id": "page-how-it-works",
+      "label": "How It Works page (/how-it-works)",
+      "type": "page",
+      "description": "Route explaining the clear-aligner treatment workflow; pairs with the home-page HowItWorksTeaser.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/pages/HowItWorks.tsx"
+    },
+    {
+      "id": "page-about",
+      "label": "About page (/about)",
+      "type": "page",
+      "description": "Route describing the studio and its owner, rendering OwnerSection ('Built By') plus dental-consult imagery.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/pages/About.tsx"
+    },
+    {
+      "id": "page-clear-aligners",
+      "label": "Clear Aligners page (/clear-aligners)",
+      "type": "page",
+      "description": "Product page detailing the clear-aligner offering, using the aligner product still life and the dentist consultation photo.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/pages/ClearAligners.tsx"
+    },
+    {
+      "id": "page-partner-with-us",
+      "label": "Partner With Us page (/partner-with-us)",
+      "type": "page",
+      "description": "Partnership page pitching orthodontists, illustrated with the dentist-examining-aligner photo.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/pages/PartnerWithUs.tsx"
+    },
+    {
+      "id": "concept-brand-identity",
+      "label": "Clear Aligners Hub brand mark",
+      "type": "concept",
+      "description": "The gradient tooth icon that carries the Clear Aligners Hub identity across favicon, navbar, footer, and viewer chrome.",
+      "confidence": "INFERRED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/public/logo.png"
+    },
+    {
+      "id": "page-3d-viewer",
+      "label": "3D Viewer page (/3d-viewer)",
+      "type": "page",
+      "description": "Case viewer route that also renders the small brand logo in its chrome.",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/pages/ThreeDViewer.tsx"
+    }
+  ],
+  "edges": [
+    {
+      "source": "asset-frontend-logo",
+      "target": "concept-brand-identity",
+      "relationship": "depicts",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/public/logo.png"
+    },
+    {
+      "source": "asset-frontend-logo",
+      "target": "page-home",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/public/logo.png"
+    },
+    {
+      "source": "asset-frontend-logo",
+      "target": "page-3d-viewer",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/public/logo.png"
+    },
+    {
+      "source": "asset-frontend-og-image",
+      "target": "page-home",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/public/og-image.jpg"
+    },
+    {
+      "source": "asset-frontend-placeholder",
+      "target": "page-home",
+      "relationship": "serves",
+      "confidence": "AMBIGUOUS",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/public/placeholder.svg"
+    },
+    {
+      "source": "asset-frontend-hero-woman",
+      "target": "page-home",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/hero-woman.png"
+    },
+    {
+      "source": "asset-frontend-hero-bg",
+      "target": "page-home",
+      "relationship": "serves",
+      "confidence": "INFERRED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/hero-bg.png"
+    },
+    {
+      "source": "asset-frontend-woman-cta",
+      "target": "page-home",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/woman-cta.jpeg"
+    },
+    {
+      "source": "asset-frontend-hafiz-muhammad-ali",
+      "target": "page-home",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/hafiz-muhammad-ali.jpg"
+    },
+    {
+      "source": "asset-frontend-hafiz-muhammad-ali",
+      "target": "page-about",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/hafiz-muhammad-ali.jpg"
+    },
+    {
+      "source": "asset-frontend-dentist-aligner",
+      "target": "page-home",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/dentist-aligner.jpg"
+    },
+    {
+      "source": "asset-frontend-dentist-aligner",
+      "target": "page-partner-with-us",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/dentist-aligner.jpg"
+    },
+    {
+      "source": "asset-frontend-dentist-consult",
+      "target": "page-about",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/dentist-consult.jpg"
+    },
+    {
+      "source": "asset-frontend-dentist-consult",
+      "target": "page-clear-aligners",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/dentist-consult.jpg"
+    },
+    {
+      "source": "asset-frontend-aligner-product",
+      "target": "page-clear-aligners",
+      "relationship": "serves",
+      "confidence": "EXTRACTED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/aligner-product.jpg"
+    },
+    {
+      "source": "asset-frontend-aligner-closeup",
+      "target": "page-how-it-works",
+      "relationship": "serves",
+      "confidence": "INFERRED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/aligner-closeup.jpeg"
+    },
+    {
+      "source": "asset-frontend-woman-howitworks",
+      "target": "page-how-it-works",
+      "relationship": "serves",
+      "confidence": "INFERRED",
+      "source_location": "/mnt/data/Projects/clearalignershub/frontend/src/assets/woman-howitworks.jpeg"
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

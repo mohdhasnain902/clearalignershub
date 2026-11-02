@@ -112,8 +112,8 @@ async function scenarioA(browser) {
   check(seedStatus === 'Approved', `A: status "1" renders Approved (got "${seedStatus}")`)
   await page.screenshot({ path: `${ART}super-approvals-list.png` })
 
-  // View detail.
-  await page.locator(`[data-testid="apr-view-${seedResult.id}"]`).click()
+  // Detail via row click (View link removed 2026-10-26).
+  await page.locator(`[data-testid="apr-row-${seedResult.id}"]`).click()
   await page.waitForURL('**/approval-detail/**', { timeout: 10000 })
   await page.locator('[data-testid="apr-detail-card"]').waitFor({ state: 'visible', timeout: 10000 })
   check((await page.locator('[data-testid="apr-detail-case"]').innerText()) === String(seedResult.caseId), 'A: detail shows case_id')

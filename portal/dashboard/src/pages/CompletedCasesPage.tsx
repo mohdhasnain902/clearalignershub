@@ -2,13 +2,16 @@
 //
 // Contract: same §5.5 listRow shape + Laravel paginator as /patient_cases;
 // backend fixes status=18 server-side. Table columns mirror the Case History
-// tab (§8: Case id · Patient name · Case status) + View link to /case-detail/:guid.
+// tab (§8: Case id · Patient name · Case status · Completed on). Row click →
+// /case-detail/:guid (gated by patient-cases-detail). No per-row View link
+// (removed 2026-10-26 — row click reaches detail directly). Completed on =
+// date-only (fmtKarachiDate, user request 2026-10-26).
 // Gate = patient-cases-list (backend requirePermission). Toolbar: search +
 // patient name filter (same caseFilters keys as /cases; status select omitted
 // because the server pins status=18 — sending case_completed is a no-op).
 
 import { useCallback, useEffect, useState, type MouseEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import {
   ApiError,
   completedCasesApi,
@@ -16,7 +19,7 @@ import {
   type PatientCaseListRow,
 } from '../api'
 import { MAP_T } from '../status'
-import { fmtKarachi } from '../lib/caseDisplay'
+import { fmtKarachiDate } from '../lib/caseDisplay'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 import { SortHeader, nextSort, type SortState } from '../components/SortHeader'
@@ -43,7 +46,8 @@ export default function CompletedCasesPage() {
   const navigate = useNavigate()
 
   // Row click → case detail, same bail-out guard as AllCasesPage (skip real
-  // controls so the View link keeps its own navigation).
+  // controls — links/buttons/selects — so a stray click on them doesn't
+  // double-navigate).
   const openCase = (guid: string, e: MouseEvent<HTMLTableRowElement>) => {
     if (!canView) return
     if ((e.target as HTMLElement).closest('a,button,select,input,label')) return
@@ -153,8 +157,8 @@ export default function CompletedCasesPage() {
         <table className="table table-bordered" data-testid="cc-table">
           <thead>
             <tr>
-              {/* Sortable = scalar whitelist (case_id/status/name/created_at);
-                  View Case is an action column → static (§10 deviation). */}
+              {/* Sortable = scalar whitelist (case_id/status/name/created_at).
+                  View Case column removed 2026-10-26 (row click reaches detail). */}
               <th>
                 <SortHeader label="Case Id" sortKey="case_id" active={sort} onSort={onSort} testId="cc-sort-case_id" />
               </th>
@@ -167,13 +171,12 @@ export default function CompletedCasesPage() {
               <th>
                 <SortHeader label="Case Created" sortKey="created_at" active={sort} onSort={onSort} testId="cc-sort-created_at" />
               </th>
-              <th>View Case</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && !loading && (
               <tr>
-                <td colSpan={5} className="text-center">
+                <td colSpan={4} className="text-center">
                   No records found
                 </td>
               </tr>
@@ -190,21 +193,7 @@ export default function CompletedCasesPage() {
                 <td>
                   <span className="case-status-tag">{MAP_T[r.status] || 'Unknown'}</span>
                 </td>
-                <td>{fmtKarachi(r.created_at)}</td>
-                <td>
-                  <div className="icons__parent">
-                    {canView && (
-                      <Link
-                        title="View Case"
-                        className="btn btn-ghost btn-sm"
-                        to={`/case-detail/${r.guid}`}
-                        data-testid={`cc-view-${r.id}`}
-                      >
-                        View
-                      </Link>
-                    )}
-                  </div>
-                </td>
+                <td>{fmtKarachiDate(r.created_at)}</td>
               </tr>
             ))}
           </tbody>

@@ -1,0 +1,61 @@
+# =============================================================================
+# ClearAlignersHub — Backend Dockerfile
+# Multi-stage: build TypeScript, then run with Prisma migrations + seed
+# =============================================================================
+
+# -------------------------------------------------
+# Stage 1: Build
+# -------------------------------------------------
+FROM node:20-alpine AS builder
+
+WORKDIR /app/backend
+
+# Copy package files first for layer caching
+COPY portal/backend/package.json portal/backend/package-lock.json ./
+RUN npm ci --omit=dev
+
+# Copy source code
+COPY portal/backend/ ./
+
+# Install dev dependencies for build (TypeScript, Prisma)
+RUN npm ci
+
+# Generate Prisma client and compile TypeScript
+RUN npx prisma generate && \
+    npx tsc
+
+# -------------------------------------------------
+# Stage 2: Runtime
+# -------------------------------------------------
+FROM node:20-alpine AS runner
+
+WORKDIR /app/backend
+
+# Install openssl for Prisma (needed for some environments)
+RUN apk add --no-cache openssl postgresql-client
+
+# Copy built output and node_modules from builder
+COPY --from=builder /app/backend/dist ./dist
+COPY --from=builder /app/backend/node_modules ./node_modules
+COPY --from=builder /app/backend/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/backend/prisma ./prisma
+
+# Copy .env.example as template (user should copy to .env)
+COPY portal/backend/.env.example .env.example
+
+# Copy entrypoint script
+COPY portal/backend/docker-entrypoint.sh ./docker-entrypoint.sh
+RUN chmod +x docker-entrypoint.sh
+
+# Create storage directory for file uploads
+RUN mkdir -p storage
+
+# Expose backend port (default 4000)
+EXPOSE 4000
+
+# Health check
+HEALTHCHECK --interval=15s --timeout=5s --retries=5 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:${PORT:-4000}/api/health || exit 1
+
+# Entry point: run migrations, seed, then start server
+ENTRYPOINT ["./docker-entrypoint.sh"]

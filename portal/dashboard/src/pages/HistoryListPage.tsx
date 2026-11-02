@@ -11,13 +11,14 @@
 //   · §5.9 Laravel GET /cases_histories with paginate; §6 toolbar parity
 //     (sic 'Search  by patien name' double space + missing 't').
 //
-// Writes: Case History tab is read-only ("View History" → /history-detail/:guid).
+// Writes: Case History tab is read-only (row click → /history-detail/:guid). No
+// per-row View link (removed 2026-10-26 — row click reaches detail directly).
 // Plan tabs write through CasePlanEditor (backend requirePermission enforces).
 // No permission slug exists for /history itself (FRONTEND-PROMPT §2 Gate = —);
 // the backend still enforces requireAuth + IDOR scope.
 
 import { useCallback, useEffect, useState, type MouseEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import {
   ApiError,
   historyApi,
@@ -278,8 +279,8 @@ export default function HistoryListPage() {
         <table className="table table-bordered" data-testid="hist-table">
           <thead>
             <tr>
-              {/* Sortable = scalar whitelist (case_id/status/name/created_at);
-                  View History is an action column → static (§10 deviation). */}
+              {/* Sortable = scalar whitelist (case_id/status/name/created_at).
+                  View History column removed 2026-10-26 (row click reaches detail). */}
               <th>
                 <SortHeader label="Case Id" sortKey="case_id" active={sort} onSort={onSort} testId="hist-sort-case_id" />
               </th>
@@ -292,13 +293,12 @@ export default function HistoryListPage() {
               <th>
                 <SortHeader label="Case Created" sortKey="created_at" active={sort} onSort={onSort} testId="hist-sort-created_at" />
               </th>
-              <th>View History</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && !loading && (
               <tr>
-                <td colSpan={5} className="text-center">
+                <td colSpan={4} className="text-center">
                   No records found
                 </td>
               </tr>
@@ -316,20 +316,6 @@ export default function HistoryListPage() {
                 </td>
                 <td>{r.name ?? ''}</td>
                 <td>{fmtKarachi(r.created_at)}</td>
-                <td>
-                  <div className="icons__parent">
-                    {canView && (
-                      <Link
-                        title="View Case"
-                        className="btn btn-ghost btn-sm"
-                        to={`/history-detail/${r.guid}`}
-                        data-testid={`hist-view-${r.id}`}
-                      >
-                        View
-                      </Link>
-                    )}
-                  </div>
-                </td>
               </tr>
             ))}
           </tbody>

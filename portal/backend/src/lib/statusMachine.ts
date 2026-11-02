@@ -75,8 +75,8 @@ export interface TransitionDef {
 }
 
 export const TRANSITIONS: TransitionDef[] = [
-  { to: 3, label: "Ready For QA", notFrom: [3, 4, 18], perm: "ready-for-qa" },
-  { to: 4, label: "Need More Info", notFrom: [3, 4, 18], perm: "need-more-case-info" },
+  { to: 3, label: "Ready For QA", notFrom: [3, 18], perm: "ready-for-qa" },
+  { to: 4, label: "Need More Info", notFrom: [4, 18], perm: "need-more-case-info" },
   { to: 5, label: "Update case", from: [4], perm: "update-case-info" },
   { to: 6, label: "Reject Planner Case", from: [3], perm: "reject-planner-case" },
   { to: 7, label: "Approve Treatement plan", from: [3], perm: "approve-planner-case" },
@@ -305,7 +305,7 @@ export async function applyStatusChange(
   prisma: PrismaClient,
   opts: { caseId: number; to: number; actor: Actor; userComments?: string[] }
 ): Promise<StatusChangeResult> {
-  const { caseId, to, actor, userComments = [] } = opts;
+  const { caseId, to, actor, userComments = userComments ?? [] } = opts;
 
   const kase = await prisma.patientCase.findUnique({ where: { id: caseId } });
   if (!kase || kase.deletedAt) throw new StatusMachineError(404, "Case not found");

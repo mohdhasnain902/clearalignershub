@@ -219,6 +219,51 @@ test("roles: update/:id → 200; delete → 404 after; excluded from list", asyn
   assert.ok(!list.data.data.some((r: any) => r.id === createdRoleId), "excluded from list");
 });
 
+// ---- unique check spans soft-deleted rows ----------------------------------
+// Regression: assertUnique filtered deletedAt:null while the DB @unique does
+// not → a deleted-held value passed the check then 500'd on P2002 (active
+// dupe = 422, deleted dupe = 500). See
+// docs/regression-unique-check-soft-deleted-rows.md.
+test("unique check spans soft-deleted rows: role name / user reuse → 422 not 500", async () => {
+  // role: create → soft-delete → recreate same name
+  const cr = await call(adminToken, "/api/roles/store", {
+    method: "POST",
+    body: JSON.stringify({ name: `${P4}-soft-role`, guard_name: "web" }),
+  });
+  assert.equal(cr.status, 200);
+  const rg = (await j(cr)).data.guid;
+  const rd = await call(adminToken, `/api/roles/${rg}`, { method: "DELETE" });
+  assert.equal(rd.status, 200);
+  const again = await call(adminToken, "/api/roles/store", {
+    method: "POST",
+    body: JSON.stringify({ name: `${P4}-soft-role`, guard_name: "web" }),
+  });
+  assert.equal(again.status, 422, "soft-deleted role name must still be taken");
+  assert.equal((await j(again)).message, "The name has already been taken.");
+
+  // user: create → soft-delete → recreate same username+email
+  const u0 = await call(adminToken, "/api/users/store", {
+    method: "POST",
+    body: JSON.stringify({
+      username: `${P4}softu`, email: `${P4}softu@example.com`, password: "Valid-Pass-9",
+      first_name: "S", last_name: "F",
+    }),
+  });
+  assert.equal(u0.status, 200);
+  const ug = (await j(u0)).data.guid;
+  const ud = await call(adminToken, `/api/users/${ug}`, { method: "DELETE" });
+  assert.equal(ud.status, 200);
+  const uAgain = await call(adminToken, "/api/users/store", {
+    method: "POST",
+    body: JSON.stringify({
+      username: `${P4}softu`, email: `${P4}softu@example.com`, password: "Valid-Pass-9",
+      first_name: "S", last_name: "F",
+    }),
+  });
+  assert.equal(uAgain.status, 422, "soft-deleted username must still be taken");
+  assert.equal((await j(uAgain)).message, "The username has already been taken.");
+});
+
 // ---- §10 list parity: generic search / sort (T1) ----------------------------
 // crudRouter's list must honour `search` (case-insensitive contains over the
 // group's label column) and whitelisted `sort_by`/`order`, falling back to

@@ -980,7 +980,10 @@ caseMiscRouter.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const caseId = String(req.params.caseId ?? "");
-    const hit = await prisma.patientCase.findFirst({ where: { caseId, deletedAt: null }, select: { id: true } });
+    // Spans deleted rows too — matches assertUnique + the DB @unique (a
+    // deleted-held id must read exists:true or the form offers an id the
+    // store then rejects; see docs/regression-unique-check-soft-deleted-rows.md).
+    const hit = await prisma.patientCase.findFirst({ where: { caseId }, select: { id: true } });
     return ok(res, { case_id: caseId, exists: hit != null });
   })
 );

@@ -37,6 +37,12 @@
 //      toolbar Filter presets (patient/clinic/type/status select/dates),
 //      route /cases/15 → status param, search filters server-side (§10), empty state.
 //   B. client — 3 scoped rows, F-A 15 options (no 15/19), planner 'null' row.
+//   D. super_admin delete gate (2026-10-26): ephemeral DEL-GATE-* case →
+//      Delete button present, confirm dialog message byte-parity, cancel
+//      keeps the row, confirm deletes (toast + list narrows to empty state +
+//      API list no longer returns it). Live DEL-GATE residue from crashed
+//      runs is swept before scenario A so the 12-row pins stay intact.
+//   E. post_processing — Create/View/Delete hidden, Edit shown, no error panel.
 // ============================================================================
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
@@ -50,6 +56,8 @@ const ART = new URL('../e2e-artifacts/', import.meta.url).pathname
 fs.mkdirSync(ART, { recursive: true })
 
 const PASS = 'E2eShellPass123!'
+const API = 'http://localhost:4000/api'
+const SUPER = 'super@clearalignershub.test'
 const failures = []
 const check = (cond, msg) => {
   console.log(`${cond ? 'PASS' : 'FAIL'} — ${msg}`)
@@ -62,6 +70,56 @@ async function login(page, identifier) {
   await page.locator('input[type="password"]').fill(PASS)
   await page.locator('button:has-text("SIGN IN")').click()
   await page.waitForURL('**/dashboard', { timeout: 15000 })
+}
+
+// --- API helpers (scenario D needs to create/sweep ephemeral cases) --------
+/** POST /login → bearer token (same contract as e2e-stl-files.mjs). */
+async function apiLogin(identifier) {
+  const r = await fetch(`${API}/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: identifier, password: PASS }),
+  })
+  const b = await r.json()
+  if (r.status !== 200 || !b.data?.token) throw new Error(`api login failed: ${JSON.stringify(b)}`)
+  return b.data.token
+}
+
+/** GET <API path> with bearer token → { status, body }. */
+async function apiGet(pathName, token) {
+  const r = await fetch(`${API}${pathName}`, { headers: { authorization: `Bearer ${token}` } })
+  return { status: r.status, body: await r.json() }
+}
+
+/** DELETE <API path> with bearer token → status. */
+async function apiDelete(pathName, token) {
+  const r = await fetch(`${API}${pathName}`, { method: 'DELETE', headers: { authorization: `Bearer ${token}` } })
+  return r.status
+}
+
+/** Rows matching a case-id search prefix (live rows only). */
+async function searchRows(token, term) {
+  const { body } = await apiGet(`/patient_cases?search=${encodeURIComponent(term)}&per_page=50`, token)
+  return body?.data?.data ?? body?.data ?? []
+}
+
+/**
+ * Delete live DEL-GATE-* rows left behind by a crashed scenario D run.
+ * Must run BEFORE scenario A: a lingering live row would break the 12-row
+ * count pins (All=12 etc.). Soft-deleted residue is invisible to lists and
+ * its ids never collide (timestamp-unique), so only live rows are swept.
+ */
+async function sweepDelResidue() {
+  const token = await apiLogin(SUPER)
+  const rows = await searchRows(token, 'DEL-GATE-')
+  let swept = 0
+  for (const r of rows) {
+    if (typeof r.case_id === 'string' && r.case_id.startsWith('DEL-GATE-')) {
+      await apiDelete(`/patient_cases/${r.guid}`, token)
+      swept++
+    }
+  }
+  if (swept) console.log(`swept ${swept} live DEL-GATE-* residue row(s) from a prior run`)
 }
 
 /** Run `fn`, return the query string of the GET /api/patient_cases it fired. */
@@ -244,17 +302,17 @@ async function scenarioA(browser) {
     const wantPlanner = PLANNER_NULL.includes(caseId) ? 'null' : PLANNER_NAME
     check(c[9] === wantPlanner, `A: ${caseId} Planner "${wantPlanner}" (got "${c[9]}")`)
 
-    // Case Created: `ddd, MMM DD YYYY : HH:mm:ss` (Asia/Karachi wall clock).
+    // Case Created: `ddd, MMM DD YYYY` date-only (time dropped 2026-10-26).
     check(
-      /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{2} \d{4} : \d{2}:\d{2}:\d{2}$/.test(c[7]),
+      /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{2} \d{4}$/.test(c[7]),
       `A: ${caseId} Case Created format (got "${c[7]}")`,
     )
 
-    // Action links carry the row guid.
+    // Action links carry the row guid (View removed 2026-10-26 → only Edit remains).
     const guid = (await r.getAttribute('data-testid')).replace('case-row-', '')
     const hrefs = await r.locator('td').nth(10).locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))
-    check(hrefs[0] === `/case-detail/${guid}`, `A: ${caseId} View → /case-detail/${guid}`)
-    check(hrefs[1] === `/update-case/${guid}`, `A: ${caseId} Edit → /update-case/${guid}`)
+    check(hrefs.length === 1, `A: ${caseId} exactly one action link (Edit), got ${hrefs.length}`)
+    check(hrefs[0] === `/update-case/${guid}`, `A: ${caseId} Edit → /update-case/${guid}`)
   }
 
   // Category concat: seed uses 'Aligner : {Initial|Refinement|Retainer}'.
@@ -490,9 +548,99 @@ async function scenarioB(browser) {
   await ctx.close()
 }
 
+// --- Scenario D: super_admin Delete gate (positive path, 2026-10-26) -------
+// The negative half (post_processing must NOT see the button) lives in
+// scenario E. Here an ephemeral DEL-GATE-* case proves the full flow:
+// button renders (patient-cases-delete) → dialog message byte-parity →
+// cancel keeps the row → confirm soft-deletes (toast + refetch + API list).
+// Ephemeral id prefix (not S5-/DEMO-): the case is created and destroyed
+// inside this scenario, so the 12-row seed matrix never sees it.
+async function scenarioD(browser) {
+  console.log('== Scenario D (Delete gate positive path) ==')
+  const token = await apiLogin(SUPER)
+  const caseId = `DEL-GATE-${Date.now()}`
+
+  // Create via API (store requires name + case_id; multipart like e2e-stl-files).
+  const fd = new FormData()
+  fd.set('name', 'Delete gate')
+  fd.set('case_id', caseId)
+  const r = await fetch(`${API}/patient_cases/store`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+    body: fd,
+  })
+  const rb = await r.json()
+  const guid = rb?.data?.guid ?? rb?.data?.id
+  check(
+    (r.status === 200 || r.status === 201) && typeof guid === 'string' && guid.length > 0,
+    `D: ephemeral ${caseId} created (${r.status}, guid=${guid ?? 'missing'})`,
+  )
+  if (!guid) return
+
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const page = await ctx.newPage()
+  try {
+    await login(page, SUPER)
+    await page.goto(`${BASE}/cases/`, { waitUntil: 'networkidle' })
+    await page.locator('[data-testid="cases-table"]').waitFor({ state: 'visible', timeout: 15000 })
+
+    // Narrow the list to just the ephemeral row (Filter = search, §10).
+    await page.locator('[data-testid="search-case-id"]').fill(caseId)
+    await withListRequest(page, () => page.locator('[data-testid="filter-btn"]').click())
+    await expectRows(page, 1)
+    check((await row(page, caseId).count()) === 1, `D: search narrows to ${caseId}`)
+
+    // Controls: Edit present, Delete button present for super_admin.
+    const rrow = row(page, caseId)
+    check((await rrow.locator('a:has-text("Edit")').count()) === 1, 'D: row Edit shown')
+    const delBtn = rrow.locator(`button[data-testid="case-delete-${guid}"]`)
+    check((await delBtn.count()) === 1, 'D: row Delete button present (patient-cases-delete)')
+
+    // Cancel path: dialog message byte-parity, confirm-no keeps the row.
+    await delBtn.click()
+    await page.locator('[data-testid="confirm-overlay"]').waitFor({ state: 'visible', timeout: 5000 })
+    const msg = await page.locator('[data-testid="confirm-message"]').innerText()
+    check(msg === `Delete case ${caseId}?`, `D: confirm message byte-parity [got="${msg}"]`)
+    await page.locator('[data-testid="confirm-no"]').click()
+    await page.locator('[data-testid="confirm-overlay"]').waitFor({ state: 'hidden', timeout: 5000 })
+    await expectRows(page, 1)
+    check((await row(page, caseId).count()) === 1, 'D: confirm-no keeps the row')
+
+    // Confirm path: DELETE 200 → toast → refetch narrows to the empty state.
+    const delWait = page.waitForResponse(
+      (res) => res.url().includes(`/api/patient_cases/${guid}`) && res.request().method() === 'DELETE',
+      { timeout: 12000 },
+    )
+    await delBtn.click()
+    await page.locator('[data-testid="confirm-yes"]').click()
+    const delRes = await delWait
+    check(delRes.status() === 200, `D: DELETE ${caseId} → ${delRes.status()} (want 200)`)
+    await page.locator('text=Case deleted').first().waitFor({ state: 'visible', timeout: 8000 })
+    check(true, 'D: toast "Case deleted" shown')
+    await expectRows(page, 0) // search filter still applied → list narrows to nothing
+    await page.locator('[data-testid="cases-empty"]').waitFor({ state: 'visible', timeout: 10000 })
+    check(true, 'D: empty state renders after delete (search still applied)')
+
+    // Server truth: the row is soft-deleted — no longer in the live list.
+    const left = await searchRows(token, caseId)
+    check(left.length === 0, `D: API list no longer returns ${caseId} (live rows=${left.length})`)
+    await page.screenshot({ path: `${ART}cases-delete-gate.png`, fullPage: true })
+  } finally {
+    await ctx.close()
+  }
+
+  // Safety net: if the confirm flow above failed post-create, the ephemeral
+  // row must not survive this run (it would break future 12-row pins).
+  const residue = await searchRows(token, caseId)
+  for (const r of residue) {
+    if (r.case_id === caseId) await apiDelete(`/patient_cases/${r.guid}`, token)
+  }
+}
+
 // --- Scenario E: post_processing RBAC negative (fewer controls, no errors) --
 // post_processing role has patient-cases-list/detail/update but NOT
-// store/delete → Create New Case + nothing destructive; rows keep View/Edit.
+// store/delete → Create New Case + nothing destructive; rows keep Edit
+// (View removed 2026-10-26 — detail reached by row click, gated by canView).
 // Gating must hide controls (not 403/blank-page) — mirrors requirePermission.
 async function scenarioE(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
@@ -508,9 +656,16 @@ async function scenarioE(browser) {
     'E: Create New Case hidden (no patient-cases-store)',
   )
   const first = page.locator('tbody tr[data-testid^="case-row-"]').first()
-  check((await first.locator('a:has-text("View")').count()) === 1, 'E: row View shown (patient-cases-detail)')
+  check(
+    (await first.locator('a:has-text("View")').count()) === 0,
+    'E: row View link absent (View link removed; detail via row click, gated by patient-cases-detail)',
+  )
   check((await first.locator('a:has-text("Edit")').count()) === 1, 'E: row Edit shown (patient-cases-update)')
-  check((await first.locator('a:has-text("Delete")').count()) === 0, 'E: row Delete hidden (no patient-cases-delete)')
+  // Delete is a <button data-testid=case-delete-{guid}>, not an <a>.
+  check(
+    (await first.locator('button[data-testid^="case-delete-"]').count()) === 0,
+    'E: row Delete hidden (no patient-cases-delete)',
+  )
   check(
     (await page.locator('[data-testid="cases-error"]').count()) === 0,
     'E: no error panel — gated UI renders, request is allowed',
@@ -522,9 +677,12 @@ async function scenarioE(browser) {
 // --- Main -------------------------------------------------------------------
 const browser = await chromium.launch({ executablePath: EXE, headless: true })
 try {
+  // Sweep crashed-run DEL-GATE residue first — scenario A pins exact counts.
+  await sweepDelResidue()
   await scenarioA(browser)
   await scenarioB(browser)
   await scenarioE(browser)
+  await scenarioD(browser) // runs last: creates + destroys its own ephemeral row
 } finally {
   await browser.close()
 }

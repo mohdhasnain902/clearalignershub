@@ -6,7 +6,8 @@
 // compare; API returns status as "1"/"0" strings here (never int).
 // Delete behind confirm → DELETE /pending_approvals/:id (real HTTP DELETE).
 // Create → /create-approval (perm pending-approvals-store).
-// View → /approval-detail/:guid · Edit → /update-approval/:guid.
+// Row click → /approval-detail/:guid (gated by pending-approvals-detail).
+// Edit → /update-approval/:guid. No per-row View link (removed 2026-10-26).
 
 import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -158,16 +159,6 @@ export default function ApprovalsListPage() {
                 </td>
                 <td>
                   <div className="icons__parent">
-                    {canView && (
-                      <Link
-                        title="View Approval"
-                        className="btn btn-ghost btn-sm"
-                        to={`/approval-detail/${r.guid}`}
-                        data-testid={`apr-view-${r.id}`}
-                      >
-                        View
-                      </Link>
-                    )}
                     {canEdit && (
                       <Link
                         title="Edit Approval"

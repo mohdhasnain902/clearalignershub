@@ -22,6 +22,11 @@
 // Phase B (UI): playwright — login, open /case-detail/:guid for both cases,
 //   STL tiles render stored filenames, every download button fires a real
 //   download whose bytes hash-match the source, screenshot each page.
+// Phase C (UI gate parity): bite2-only case — tile 3 ("Stl BIte Scan File")
+//   shows the "—" placeholder, tile 4 ("Stl BIte Scan File 2") shows filename
+//   + a working download. Pins the FIXED gate (each tile gates on its OWN
+//   file), which the seeded cases can't distinguish (S5-001 has neither bite
+//   file, S5-002 has both). Case is created via API then deleted (never owned).
 // ============================================================================
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
@@ -245,9 +250,98 @@ async function phaseB(cases) {
   await browser.close()
 }
 
+// ── Phase C: tile-4 download gate parity (bite2-only) ──────────────────────
+// The FIXED gate has each tile gate download on its OWN file. Neither seeded
+// case distinguishes that from the old cross-field gate (S5-001: no bite file
+// at all; S5-002: both bite files). So create a bite2-only case, assert the
+// two behaviors that differ, then soft-delete it.
+async function phaseC(token) {
+  console.log('== Phase C (UI gate parity): bite2-only case → tile 3 "—" / tile 4 downloads ==')
+
+  const BITE2 = '0007-JC_OnyxCeph3_Export Step 1 of 5 Upper.stl'
+  // Unique per run — NEVER reuse an id: a store against a caseId whose only
+  // row is soft-deleted 500s server-side (assertUnique filters deletedAt →
+  // passes, then the @unique index throws P2002). Verified 2026-10-25.
+  const caseId = `STL-GATE-${Date.now()}`
+
+  // Sweep LIVE residue from a crashed run (the list only sees live rows;
+  // soft-deleted residue can't collide with this run's fresh id). Keeps the
+  // 12-row seed pin intact without touching seed cases.
+  const { body: sweepB } = await jget('/patient_cases?search=STL-GATE&per_page=50', token)
+  const sweepRows = sweepB?.data?.data ?? sweepB?.data ?? []
+  for (const row of sweepRows) {
+    if (typeof row.case_id === 'string' && row.case_id.startsWith('STL-GATE-')) {
+      await fetch(`${API}/patient_cases/${row.guid}`, { method: 'DELETE', headers: { authorization: `Bearer ${token}` } })
+    }
+  }
+
+  // Create with ONLY the bite2 upload. gateOn-removed behavior must show tile 4.
+  const created = await postForm(`/patient_cases/store`, token,
+    { name: 'Gate parity', case_id: caseId },
+    [['stl_bite_scan_file2', BITE2]])
+  check(created.status === 201 || created.status === 200,
+    `create bite2-only case → ${created.status} (want 200/201)`)
+  const guid = created.body?.data?.guid ?? created.body?.data?.id
+  check(typeof guid === 'string' && guid.length > 0, `created case has guid (${guid ?? 'missing'})`)
+  if (!guid) return
+
+  // Wire: detail exposes byte keys, upload/whitelist uses bite keys.
+  const { body: det } = await jget(`/patient_cases/${guid}`, token)
+  const d = det.data
+  check(d?.stl_byte_scan_file2?.endsWith('.stl') === true, 'detail stl_byte_scan_file2 set')
+  check(d?.stl_byte_scan_file == null, 'detail stl_byte_scan_file null (bite1 absent)')
+
+  // UI: tile 3 placeholder "—", tile 4 filename + Download fires.
+  const browser = await chromium.launch({ executablePath: EXE, headless: true })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } })
+  try {
+    await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' })
+    await page.locator('input.input').first().fill(SUPER)
+    await page.locator('input[type="password"]').fill(PASS)
+    await page.locator('button:has-text("SIGN IN")').click()
+    await page.waitForURL('**/dashboard', { timeout: 15000 })
+
+    await page.goto(`${BASE}/case-detail/${guid}`, { waitUntil: 'networkidle' })
+    await page.locator('[data-testid="stl-tiles"]').waitFor({ state: 'visible', timeout: 15000 })
+
+    const tile3 = page.locator('[data-testid="stl-tile-Stl BIte Scan File"]')
+    await tile3.waitFor({ state: 'visible' })
+    check((await tile3.getByText('—', { exact: true }).count()) > 0,
+      'gate parity: tile 3 (bite1) shows "—" placeholder (no file → no download)')
+    check((await tile3.getByRole('button', { name: /Download/ }).count()) === 0,
+      'gate parity: tile 3 has NO download button')
+
+    const tile4 = page.locator('[data-testid="stl-tile-Stl BIte Scan File 2"]')
+    await tile4.waitFor({ state: 'visible' })
+    const stored = d.stl_byte_scan_file2
+    check((await tile4.locator('p', { hasText: stored }).count()) > 0,
+      `gate parity: tile 4 shows ${stored}`)
+    check((await tile4.getByRole('button', { name: /Download/ }).count()) === 1,
+      'gate parity: tile 4 HAS download button (gated on its own file, not bite1)')
+
+    const [dl] = await Promise.all([
+      page.waitForEvent('download', { timeout: 20000 }),
+      tile4.getByRole('button', { name: /^Download/ }).click(),
+    ])
+    const tmp = await dl.path()
+    check(sha(fs.readFileSync(tmp)) === srcSha(BITE2),
+      'gate parity: tile 4 browser download sha256 == bite2 source')
+
+    const shot = path.join(ART, 'stl-gate-parity.png')
+    await page.screenshot({ path: shot, fullPage: true })
+    console.log(`       shot: ${shot}`)
+  } finally {
+    await browser.close()
+    // Cleanup — keep the 12-row seed pin intact.
+    const del = await fetch(`${API}/patient_cases/${guid}`, { method: 'DELETE', headers: { authorization: `Bearer ${token}` } })
+    check(del.status === 200, `cleanup soft-delete bite2-only case → 200 (got ${del.status})`)
+  }
+}
+
 // ── run ────────────────────────────────────────────────────────────────────
 const cases = await phaseA()
 await phaseB(cases)
+await phaseC(cases.token)
 
 console.log('\n== Manual check (demo cases, kept permanently) ==')
 console.log(`  S5-001 (2 STL tiles): ${BASE}/case-detail/${cases.caseA.guid}`)

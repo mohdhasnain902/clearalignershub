@@ -8,8 +8,10 @@
 // Sic strings are BYTE-VERBATIM (blueprint §341): "Stl BIte Scan File",
 // "Assign Case to Planner", "Select planner", "Assign now", "Case Status : ",
 // Form B file field names, top-line/history sentence table.
-// Parity bugs are REPLICATED unless documented: tile-4 download gate uses
-// stl_byte_scan_file (not file2) — see §7 STL tiles note.
+// Intentional deviation vs SIC (documented §11 / FRONTEND-PROMPT §7): tile-4
+// download gate checks its OWN file (stl_byte_scan_file2), NOT stl_byte_scan_file.
+// The original's cross-field gate was a parity BUG (flagged 2026-10-16, fixed
+// 2026-10-25); every other Sic string/quirk stays byte-exact.
 // Comments are sanitized (we do NOT copy the original dangerouslySetInnerHTML).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -789,7 +791,7 @@ export default function CaseDetailPage() {
 
         {/* ── Right column: STL tiles + Case history ── */}
         <div className="space-y-4">
-          {/* STL tiles — verbatim titles (sic BIte). Tile-4 gate uses file3 field (parity bug). */}
+          {/* STL tiles — verbatim titles (sic BIte). */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="stl-tiles">
             <StlTile
               title="Stl Upper File"
@@ -815,12 +817,10 @@ export default function CaseDetailPage() {
               onDownload={downloadStl}
               onPreview={openStlPreview}
             />
-            {/* Parity bug (§7): tile 4 gate checks stl_byte_scan_file, not file2. */}
             <StlTile
               title="Stl BIte Scan File 2"
               file={kase.stl_byte_scan_file2}
               field="stl_bite_scan_file2"
-              gateOn={kase.stl_byte_scan_file}
               downloadLabel={`Download bite scan stl for case ${kase.name ?? ''}`}
               onDownload={downloadStl}
               onPreview={openStlPreview}
@@ -909,7 +909,6 @@ function StlTile({
   title,
   file,
   field,
-  gateOn,
   downloadLabel,
   onDownload,
   onPreview,
@@ -917,21 +916,17 @@ function StlTile({
   title: string
   file: string | null
   field: string
-  gateOn?: string | null
   downloadLabel: string
   onDownload: (file: string, label: string, field?: string) => void | Promise<void>
   onPreview: (file: string, field: string) => void
 }) {
-  // When gateOn is provided, download visibility uses gateOn (tile-4 parity bug).
-  const visibleFile = gateOn !== undefined ? gateOn : file
   return (
     <div className="card" data-testid={`stl-tile-${title}`}>
       <h4 className="text-xs-mono text-[--fg-muted] tracking-widest mb-2">{title}</h4>
       {file ? (
         <div className="space-y-2">
           <p className="text-sm text-[--charcoal] break-all">{file}</p>
-          {visibleFile && (
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
               {/* Additive 3D preview (original Sic has no viewer). */}
               <button
                 type="button"
@@ -949,7 +944,6 @@ function StlTile({
                 {downloadLabel}
               </button>
             </div>
-          )}
         </div>
       ) : (
         <p className="text-[--fg-muted] text-sm">—</p>

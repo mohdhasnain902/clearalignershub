@@ -1,38 +1,37 @@
-# Node
-node_modules/
-dist/
-*.tsbuildinfo
+# ClearAlignersHub — .gitignore
 
-# Env / secrets
+# Dependencies
+node_modules/
 .env
 .env.local
+.env.*.local
 
-# Dev infrastructure (Postgres data lives outside repo; only logs)
-dev/*.log
-**/dev/logs/
+# Build outputs
+dist/
+build/
+.next/
+out/
 
-# Runtime storage (uploaded files)
-storage/
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
-# Analysis / graph artifacts
-raw/
-graphify-out/
-.graphify-out/
+# Docker
+.docker/
 
-# OS junk
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
 .DS_Store
 Thumbs.db
 
-# Misc
-*.tmp
-
-# QA parity harness output (screenshots/dumps; never committed)
-portal/dashboard/e2e-artifacts/
-recon-screenshots/
-
-# Dev-server run logs (daphne/vite stdout; local-only)
-**/.run-logs/
-
-# Large local STL fixtures — REAL OnyxCeph3 patient exports (126 MiB, 6 files).
-# e2e-stl-files.mjs reads them from docs/ on this box; never push patient data to GitHub.
-docs/*.stl
+# Test artifacts
+coverage/
+*.lcov

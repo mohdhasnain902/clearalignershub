@@ -343,54 +343,78 @@ export default function CasesFormPage({ mode }: { mode: 'create' | 'update' }) {
         </div>
         <div className="form-group mb-4">
           <label htmlFor="case-case_category">Case Category</label>
-          <input
+          <select
             id="case-case_category"
             className="input"
-            type="text"
             value={values.case_category ?? ''}
             onChange={(e) => setValue('case_category', e.target.value)}
             data-testid="case-case_category"
-          />
+          >
+            <option value="">Select Category</option>
+            <option value="Aligner">Aligner</option>
+            <option value="Retainer">Retainer</option>
+            <option value="Clear Aligner">Clear Aligner</option>
+            <option value="Night Guard">Night Guard</option>
+          </select>
         </div>
         <div className="form-group mb-4">
           <label htmlFor="case-case_priority">Case Priority</label>
-          <input
+          <select
             id="case-case_priority"
             className="input"
-            type="text"
             value={values.case_priority ?? ''}
             onChange={(e) => setValue('case_priority', e.target.value)}
             data-testid="case-case_priority"
-          />
+          >
+            <option value="">Select Priority</option>
+            <option value="urgent">Urgent</option>
+            <option value="modification">Modification</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
         </div>
         <div className="form-group mb-4">
           <label htmlFor="case-case_doctor">Case Doctor</label>
-          <input
+          <select
             id="case-case_doctor"
             className="input"
-            type="text"
             value={values.case_doctor ?? ''}
             onChange={(e) => setValue('case_doctor', e.target.value)}
             data-testid="case-case_doctor"
-          />
+          >
+            <option value="">Select Doctor</option>
+            <option value="Dr. Smith">Dr. Smith</option>
+            <option value="Dr. Johnson">Dr. Johnson</option>
+            <option value="Dr. Williams">Dr. Williams</option>
+            <option value="Dr. Brown">Dr. Brown</option>
+            <option value="Dr. Davis">Dr. Davis</option>
+            <option value="Dr. Miller">Dr. Miller</option>
+            <option value="Dr. Wilson">Dr. Wilson</option>
+            <option value="Dr. Moore">Dr. Moore</option>
+            <option value="Dr. Anderson">Dr. Anderson</option>
+          </select>
         </div>
         <div className="form-group mb-4">
           <label htmlFor="case-start_date_time">Start Date/Time</label>
           <input
             id="case-start_date_time"
             className="input"
-            type="text"
+            type="datetime-local"
             value={values.start_date_time ?? ''}
             onChange={(e) => setValue('start_date_time', e.target.value)}
             data-testid="case-start_date_time"
           />
         </div>
         <div className="form-group mb-4">
-          <label htmlFor="case-expected_time">Expected Time</label>
+          <label htmlFor="case-expected_time">Expected Time (hours)</label>
           <input
             id="case-expected_time"
             className="input"
-            type="text"
+            type="number"
+            min="0.5"
+            max="168"
+            step="0.5"
             value={values.expected_time ?? ''}
             onChange={(e) => setValue('expected_time', e.target.value)}
             data-testid="case-expected_time"

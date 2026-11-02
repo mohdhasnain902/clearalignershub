@@ -1,0 +1,36 @@
+# =============================================================================
+# ClearAlignersHub — Landing Page Dockerfile (Multi-stage)
+# Stage 1: Build React + Vite app
+# Stage 2: Serve static files via nginx
+# =============================================================================
+
+# -------------------------------------------------
+# Stage 1: Build
+# -------------------------------------------------
+FROM node:20-alpine AS builder
+
+WORKDIR /app/landing
+
+# Copy package files for layer caching
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+# Copy source code
+COPY frontend/ ./
+
+# Build the app
+RUN npm run build
+
+# -------------------------------------------------
+# Stage 2: Runtime (nginx serves static files)
+# -------------------------------------------------
+FROM nginx:alpine AS runner
+
+# Copy built static assets
+COPY --from=builder /app/landing/dist /usr/share/nginx/html
+
+# Expose port 80
+EXPOSE 80
+
+# Start nginx
+CMD ["nginx", "-g", "daemon off;"]
