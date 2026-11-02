@@ -1,6 +1,6 @@
 # ClearAlignersHub — Architecture
 
-**Status:** build spec · **Supersedes:** nothing (companion to `CASESPORTAL-BLUEPRINT.md`, which remains the functional spec)
+**Status:** build spec · **Supersedes:** nothing (companion to `CASESPORTAL-BLUEPRINT.md`, which remains the functional spec) · **Last updated:** 2026-11-02
 **Sources of truth:** blueprint (screens/status machine/API behavior) → this doc (how we build it) → `DATA-MODEL.md` (schema) → `FRONTEND-PROMPT.md` (UI build brief) → `QA-PARITY-CHECKLIST.md` (verification).
 
 ---
@@ -190,3 +190,78 @@ services:
 | D13 | Styled ConfirmDialog replaces 4 `window.confirm` sites | messages byte-identical to original strings; modal is testable (confirm-yes/confirm-no) — native dialog was an e2e blind spot |
 
 Everything else — statuses, labels (sic), guards, filters, envelopes, permission slugs, tile table — is byte-faithful to the blueprint.
+
+---
+
+## 13. Deployment — Docker Compose (production ready)
+
+All services are containerized and can be started with a single command. See `DOCKER-README.md` and `QUICKSTART.md` for full instructions.
+
+### Files added:
+| File | Purpose |
+|------|---------|
+| `docker-compose.yml` | Orchestrates PostgreSQL, Backend API, Dashboard, Landing Page, Nginx reverse proxy |
+| `Dockerfile.backend` | Multi-stage build for Express/TypeScript + Prisma backend |
+| `Dockerfile.dashboard` | Multi-stage build for React/Vite dashboard + Nginx |
+| `Dockerfile.landing` | Build for React/Vite landing page + Nginx |
+| `portal/backend/docker-entrypoint.sh` | Auto-runs Prisma migrations (`db push`) + seed (`db seed`) on startup |
+| `nginx/nginx.conf` | Reverse proxy config |
+| `portal/dashboard/nginx.conf` | Dashboard Nginx config with API proxy |
+| `start.sh` | One-command startup script (Unix/Mac) |
+| `start-windows.ps1` | Windows PowerShell startup script |
+| `start-windows-auto.ps1` | Auto-download from GitHub + run Windows PowerShell startup script |
+| `.env.docker` | Environment variables template |
+
+### Service ports:
+| Service | Internal Port | Exposed Port |
+|---------|---------------|--------------|
+| PostgreSQL | 5432 | 5432 |
+| Backend API | 4000 | 4000 |
+| Dashboard | 80 | 80 |
+| Landing Page | 80 | 81 |
+| Nginx Reverse Proxy | 80 | 80 |
+
+### Startup:
+```bash
+cp .env.docker .env
+./start.sh          # Unix/Mac
+./start-windows.ps1 # Windows PowerShell
+```
+
+---
+
+## 14. Frontend fixes applied
+
+| Issue | Fix |
+|-------|-----|
+| Case Doctor — free text input | Changed to dropdown with pre-populated doctor names |
+| Case Category — free text input | Changed to dropdown (Aligner, Retainer, Clear Aligner, Night Guard) |
+| Case Priority — free text input | Changed to dropdown (Urgent, Modification, High, Medium, Low) |
+| Start Date/Time — text input | Changed to `datetime-local` input |
+| Expected Time — text input | Changed to number input (0.5–168 hours, step 0.5) |
+
+## 15. Bug fixes applied
+
+| ID | Issue | Fix |
+|----|-------|-----|
+| F1 | Status update required comments — `userComments.filter()` threw on `undefined` | Added `userComments ?? []` default value in `statusMachine.ts` |
+| F2 | Case status transitions blocked between 3↔4 | Changed `notFrom` arrays: status 3 → `[3, 18]`, status 4 → `[4, 18]` |
+| F3 | SPA 401 handler didn't clear token | Added token clear + redirect to `/login` on 401 response |
+
+## 16. Playwright E2E tests (10/10 passing)
+
+File: `portal/dashboard/tests/e2e-integration.test.ts`
+
+Tests cover:
+- Authentication (planner login, client login, invalid credentials)
+- Dashboard (tile visibility, navigation, client dashboard)
+- Cases (create with all fields, status transition, quick filters)
+- Case assignment (planner assignment)
+
+Test credentials:
+- `demo-planner@demo.test` / `E2eShellPass123!` (treatment_planner)
+- `demo-client@demo.test` / `E2eShellPass123!` (client)
+
+---
+
+## 17. Deviations from casesportal (complete, intentional list)

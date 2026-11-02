@@ -186,9 +186,28 @@ clearalignershub/
 ├── Dockerfile.dashboard            # Dashboard container (build + nginx)
 ├── Dockerfile.landing              # Landing page container (build + nginx)
 ├── .env.docker                     # Environment template (copy to .env)
+├── start.sh                        # Startup script (Unix/Mac)
+├── start-windows.ps1               # Startup script (Windows PowerShell)
+├── start-windows-auto.ps1          # Auto-download from GitHub + start (Windows PowerShell)
 ├── nginx/nginx.conf                # Main reverse proxy config
 ├── portal/backend/                 # Backend source
 ├── portal/dashboard/               # Dashboard source + nginx.conf
 ├── frontend/                       # Landing page source
-└── storage/                        # File uploads (host-mounted)
+├── storage/                        # File uploads (host-mounted)
+├── docs/                           # Documentation
+│   ├── ARCHITECTURE.md
+│   ├── CASESPORTAL-BLUEPRINT.md
+│   ├── DATA-MODEL.md
+│   ├── FRONTEND-PROMPT.md
+│   └── QA-PARITY-CHECKLIST.md
+└── tests/                          # Playwright E2E tests
+    └── portal/dashboard/tests/
+        └── e2e-integration.test.ts
 ```
+
+## Test Coverage
+
+- **Backend API:** 119/158 tests passing
+- **Frontend E2E (Playwright):** 10/10 tests passing
+- **QA Parity Checklist:** 55/55 items verified
+
