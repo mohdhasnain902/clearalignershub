@@ -1,7 +1,15 @@
 #!/usr/bin/env pwsh
 # ClearAlignersHub — Auto-Download & Run Script for Windows
-# Downloads from GitHub, builds, and starts everything automatically
+# Downloads from PRIVATE GitHub repo using Personal Access Token
 # Just right-click and "Run with PowerShell"
+
+# ============================================================================
+# PASTE YOUR GITHUB PERSONAL ACCESS TOKEN HERE (between the quotes)
+# Get it from: GitHub Settings → Developer settings → Personal access tokens
+# → Fine-grained tokens → New token → Select repo: clearalignershub → Read access
+# ============================================================================
+$githubToken = "YOUR_TOKEN_HERE"
+# ============================================================================
 
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "  ClearAlignersHub — Auto Installer" -ForegroundColor Cyan
@@ -34,14 +42,16 @@ $repoUrl = "https://github.com/mohdhasnain902/clearalignershub/archive/refs/head
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 if (Test-Path $downloadDir) { Remove-Item $downloadDir -Recurse -Force }
 
-# Download from GitHub
+# Download from GitHub (private repo with token)
 Write-Host "Downloading ClearAlignersHub from GitHub..." -ForegroundColor Yellow
 try {
-    Invoke-WebRequest -Uri $repoUrl -OutFile $zipPath -TimeoutSec 120
+    $headers = @{ Authorization = "token $githubToken" }
+    Invoke-WebRequest -Uri $repoUrl -Headers $headers -OutFile $zipPath -TimeoutSec 120
     Write-Host "Download complete." -ForegroundColor Green
 } catch {
     Write-Host "ERROR: Failed to download from GitHub." -ForegroundColor Red
     Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "Make sure your GitHub token is valid and has read access to this repo." -ForegroundColor Red
     Read-Host "Press Enter to exit"
     exit 1
 }
