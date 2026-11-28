@@ -43,6 +43,10 @@ COPY --from=builder /app/backend/prisma ./prisma
 # Copy .env.example as template (user should copy to .env)
 COPY portal/backend/.env.example .env.example
 
+# package.json must ship in the runtime image: `npx prisma db seed` reads the
+# `prisma.seed` command from it (it was missing → seed failed at boot).
+COPY portal/backend/package.json ./package.json
+
 # Copy entrypoint script
 COPY portal/backend/docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x docker-entrypoint.sh

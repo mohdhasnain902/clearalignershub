@@ -1,4 +1,6 @@
-#!/bin/bash
+#!/bin/sh
+# busybox sh (node:20-alpine has no /bin/bash — bash shebang made exec fail
+# with a misleading "no such file or directory").
 set -e
 
 echo "========================================"

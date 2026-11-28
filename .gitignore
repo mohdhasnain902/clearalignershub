@@ -35,3 +35,5 @@ Thumbs.db
 # Test artifacts
 coverage/
 *.lcov
+# Runtime uploads (case files) — never commit
+portal/backend/storage/

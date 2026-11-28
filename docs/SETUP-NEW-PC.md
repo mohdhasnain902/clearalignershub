@@ -43,7 +43,7 @@ Then:
 
 ```bash
 npm run db:push    # schema → Postgres (project uses `db push`, no migration files)
-npm run db:seed    # idempotent: 80 permissions + 7 roles + role→permission bindings
+npm run db:seed    # idempotent: 80 permissions + 7 roles + bindings, then seed-demo (15 users + demo data)
 npm run dev        # tsx watch → http://127.0.0.1:4000
 ```
 
@@ -53,14 +53,14 @@ Uploads land in `portal/backend/storage/` (created on demand).
 
 ```bash
 npx tsx prisma/seed-cases-s5.ts   # 12 pinned S5 cases (countdown/e2e pins)
-npx tsx prisma/seed-demo.ts       # 18 demo cases + 15 users (all roles)
+npx tsx prisma/seed-demo.ts       # re-run only: 18 demo cases + 15 users (all roles) — already chained into db:seed
 ```
 
 Demo users: `demo-client@demo.test`, `demo-planner@demo.test`, `demo-qc@demo.test`, `demo-submit@demo.test`, … password `E2eShellPass123!` (see `prisma/seed-demo.ts`).
 
 ### Create the first super_admin
 
-There is **no register endpoint** — only `/api/login`. Seeds create roles/permissions (and demo users), not a superadmin. Create one once:
+There is **no register endpoint** — only `/api/login`. `db:seed` (via `seed-demo.ts`) already creates `super@clearalignershub.test` / `E2eShellPass123!` as super_admin. Use this one-off only for a *custom* super_admin:
 
 ```bash
 cd portal/backend

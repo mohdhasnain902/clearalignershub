@@ -305,7 +305,9 @@ export async function applyStatusChange(
   prisma: PrismaClient,
   opts: { caseId: number; to: number; actor: Actor; userComments?: string[] }
 ): Promise<StatusChangeResult> {
-  const { caseId, to, actor, userComments = userComments ?? [] } = opts;
+  // Default the optional comments list; the old `userComments = userComments ?? []`
+  // self-reference was a TS error (used-before-init) and broke `npm run build`.
+  const { caseId, to, actor, userComments = [] } = opts;
 
   const kase = await prisma.patientCase.findUnique({ where: { id: caseId } });
   if (!kase || kase.deletedAt) throw new StatusMachineError(404, "Case not found");

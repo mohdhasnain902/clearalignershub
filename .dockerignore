@@ -1,0 +1,29 @@
+# =============================================================================
+# Docker build-context exclusions
+# All three Dockerfiles build with context: repo root — keep this lean.
+# =============================================================================
+
+# Dependencies (reinstalled inside the image via npm ci)
+**/node_modules
+
+# Secrets — never bake local env files into images
+**/.env
+.env
+
+# Git history
+.git
+
+# Docs / analysis artifacts (not needed by any image)
+docs
+graphify-out
+raw
+recon-screenshots
+venv
+
+# Runtime upload dir (mounted as a volume at run time anyway)
+storage
+
+# Test/e2e artifacts
+**/e2e-artifacts
+**/__pycache__
+*.log

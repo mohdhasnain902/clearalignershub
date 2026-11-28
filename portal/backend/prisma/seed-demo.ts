@@ -34,8 +34,11 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 
 const prisma = new PrismaClient()
 
-const SUPER = 1 // superadmin
-const CLIENT = 390 // testclient (never a demo clientId — e2e scope pin)
+// Runtime ids — assigned in main() after upserting superadmin + testclient.
+// Old dev-DB literals (1 / 390) FK-crash fresh volumes: PatientCase.plannerId
+// → User is a real relation and no user 390 exists on first boot.
+let SUPER = 0
+let CLIENT = 0 // testclient (never a demo clientId — e2e scope pin)
 const PASS = 'E2eShellPass123!' // same as every e2e account — easy manual login
 const HOUR = 3600_000
 const DAY = 24 * HOUR
@@ -144,7 +147,9 @@ const DAY_AGO = (d: number) => new Date(Date.now() - d * DAY)
 
 // 18 rows: every status the S5 matrix does NOT cover (6,8,11,12,13,14) plus
 // fresh copies of the common ones; countdown spans red/yellow/green/expired.
-const ROWS: DemoRow[] = [
+// Builder (not a module const): reads SUPER/CLIENT at call time — a module
+// const would freeze the dev-DB ids at import, before main() assigns them.
+const buildRows = (): DemoRow[] => [
   // --- statuses with no S5 counterpart (tile coverage) ---------------------
   { caseId: 'DEMO-001', status: 6, casePriority: 'medium', caseCategory: 'Aligner', caseCategoryType: 'Initial',
     expectedTime: '8 hrs', startDateDateTime: at(-7 * HOUR), caseType: '(3-3)',
@@ -236,8 +241,53 @@ const ROWS: DemoRow[] = [
 ]
 
 async function main() {
-  // --- 1. Demo users (upsert by email) + roles ------------------------------
   const hash = await bcrypt.hash(PASS, 10)
+
+  // --- 0. superadmin + testclient (header: 13 demo + 2 = 15 users) ---------
+  // Login surface for e2e + delivery printouts; ids feed SUPER/CLIENT used as
+  // createdBy/plannerId below. Same PASS as every demo/e2e account.
+  const superUser = await prisma.user.upsert({
+    where: { email: 'super@clearalignershub.test' },
+    update: { username: 'super' },
+    create: {
+      username: 'super',
+      email: 'super@clearalignershub.test',
+      passwordHash: hash,
+      firstName: 'Super',
+      lastName: 'Admin',
+      fullName: 'Super Admin',
+      createdBy: 1, // plain Int, no FK (schema User.createdBy) — safe on empty DB
+    },
+  })
+  await prisma.userRole.upsert({
+    where: { userId_roleId: { userId: superUser.id, roleId: 1 } },
+    update: {},
+    create: { userId: superUser.id, roleId: 1 },
+  })
+  SUPER = superUser.id
+  const testClientUser = await prisma.user.upsert({
+    where: { email: 'client@clearalignershub.test' },
+    update: { username: 'testclient' },
+    create: {
+      username: 'testclient',
+      email: 'client@clearalignershub.test',
+      passwordHash: hash,
+      firstName: 'Test',
+      lastName: 'Client',
+      fullName: 'Test Client',
+      createdBy: superUser.id,
+    },
+  })
+  await prisma.userRole.upsert({
+    where: { userId_roleId: { userId: testClientUser.id, roleId: 6 } },
+    update: {},
+    create: { userId: testClientUser.id, roleId: 6 },
+  })
+  CLIENT = testClientUser.id
+  // Built after ids are known — ROWS entries pin plannerId: CLIENT.
+  const ROWS = buildRows()
+
+  // --- 1. Demo users (upsert by email) + roles ------------------------------
   const ids: Record<string, number> = {}
   for (const u of USERS) {
     const user = await prisma.user.upsert({

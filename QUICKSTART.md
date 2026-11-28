@@ -25,7 +25,7 @@ chmod +x start.sh
 
 | Role | Email | Password |
 |------|-------|----------|
-| Super Admin | superadmin@clearalignershub.test | demo123 |
+| Super Admin | super@clearalignershub.test | E2eShellPass123! |
 | Treatment Planner | demo-planner@demo.test | E2eShellPass123! |
 | Client | demo-client@demo.test | E2eShellPass123! |
 | Quality Control | demo-qc@demo.test | E2eShellPass123! |

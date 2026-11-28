@@ -39,6 +39,10 @@ services:
         condition: service_healthy
     ports:
       - "${BACKEND_PORT:-4000}:${BACKEND_PORT:-4000}"
+    # App listens on PORT (src/index.ts); keep it in sync with the published
+    # host port so changing BACKEND_PORT alone doesn't break routing.
+    environment:
+      - PORT=${BACKEND_PORT:-4000}
     env_file:
       - .env
     volumes:
@@ -84,22 +88,11 @@ services:
     networks:
       - calh-net
 
-  # ---------------------------------------------------------------------------
-  # Nginx Reverse Proxy (optional - for single-domain access)
-  # ---------------------------------------------------------------------------
-  nginx:
-    image: nginx:alpine
-    container_name: clearalignershub-nginx
-    restart: unless-stopped
-    depends_on:
-      - backend
-      - dashboard
-    ports:
-      - "80:80"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    networks:
-      - calh-net
+  # NOTE: the standalone nginx reverse-proxy service was removed — it bound
+  # host port 80, which collided with the dashboard service (also :80).
+  # The dashboard's own nginx (portal/dashboard/nginx.conf) already proxies
+  # /api to the backend, matching start.sh URLs (localhost, localhost/api/health).
+  # Root nginx/nginx.conf is kept for reference only.
 
 volumes:
   postgres_data:

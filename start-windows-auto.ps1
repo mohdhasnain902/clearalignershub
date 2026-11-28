@@ -109,7 +109,7 @@ if ($exitCode -eq 0) {
     Write-Host "  Health:       http://localhost/api/health" -ForegroundColor Yellow
     Write-Host ""
     Write-Host "  Login credentials:" -ForegroundColor Yellow
-    Write-Host "    Super Admin:    superadmin@clearalignershub.test / demo123" -ForegroundColor Yellow
+    Write-Host "    Super Admin:    super@clearalignershub.test / E2eShellPass123!" -ForegroundColor Yellow
     Write-Host "    Planner:        demo-planner@demo.test / E2eShellPass123!" -ForegroundColor Yellow
     Write-Host "    Client:         demo-client@demo.test / E2eShellPass123!" -ForegroundColor Yellow
     Write-Host ""
