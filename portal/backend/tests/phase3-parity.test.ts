@@ -117,6 +117,7 @@ async function wipeFixtures() {
   const storage = process.env.STORAGE_DIR ?? path.resolve("storage");
   for (const g of guids) fs.rmSync(path.join(storage, g), { recursive: true, force: true });
   if (ids.length) {
+    await prisma.notification.deleteMany({ where: { userId: { in: ids } } });
     await prisma.userRole.deleteMany({ where: { userId: { in: ids } } });
     await prisma.userPermission.deleteMany({ where: { userId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
@@ -220,7 +221,7 @@ const ACTOR_ADMIN: Actor = {
     "ready-for-qa", "reject-planner-case", "approve-planner-case", "need-more-case-info",
     "update-case-info", "need-case-modification", "approve-case-by-ortho", "case-complete",
     "upload-stl-file", "upload-container-file", "case-step-files-modification",
-    "case-container-files-modification",
+    "case-container-files-modification", "case-approve-plan", "case-direct-print-ready", "case-cancel",
   ],
 };
 const ACTOR_ORTHO: Actor = {

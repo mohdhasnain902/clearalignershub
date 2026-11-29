@@ -24,6 +24,16 @@ const body = z.object({
   status: z.number().int().min(0).max(1).optional(),
 });
 
+// F-27: client_id is a real FK (SubClient.owner). Without this check an unknown
+// id surfaced as a 500 (P2003) instead of the Laravel-style 422.
+async function validateClientId(clientId: number): Promise<string | null> {
+  const owner = await prisma.user.findFirst({
+    where: { id: clientId, deletedAt: null },
+    select: { id: true },
+  });
+  return owner ? null : "The selected client_id is invalid.";
+}
+
 export const subClientsRouter = crudRouter({
   base: "/sub-clients",
   perms: "sub-client", // slug group is `sub-client-*` (singular, verbatim)
@@ -37,6 +47,9 @@ export const subClientsRouter = crudRouter({
     ...(b.status !== undefined ? { status: b.status } : {}),
   }),
   createdBy: true,
+  beforeStore: (b) => validateClientId(b.client_id),
+  beforeUpdate: (_row, b) =>
+    b.client_id === undefined ? Promise.resolve(null) : validateClientId(b.client_id),
   // §10 sortable headers — whitelist mirrors the displayed columns (2026-10-19).
   sortFields: {
     id: "id",

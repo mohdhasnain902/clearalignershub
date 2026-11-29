@@ -64,6 +64,12 @@ interface CrudListPageProps<Row extends CrudRow> {
    * Omit = ungated (legacy behaviour).
    */
   permPrefix?: string
+  /**
+   * Slugs are code-defined: the backend refuses permission writes (405), so
+   * the Permissions screen hides Create/Edit/Delete instead of offering
+   * actions that can only fail.
+   */
+  readOnly?: boolean
 }
 
 export default function CrudListPage<Row extends CrudRow>({
@@ -78,6 +84,7 @@ export default function CrudListPage<Row extends CrudRow>({
   updatePath,
   detailPath,
   permPrefix,
+  readOnly = false,
 }: CrudListPageProps<Row>) {
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState<number>(10)
@@ -97,9 +104,9 @@ export default function CrudListPage<Row extends CrudRow>({
 
   // RBAC gates — permPrefix omitted → always true (legacy).
   const canView = !permPrefix || has(`${permPrefix}-detail`)
-  const canEdit = !permPrefix || has(`${permPrefix}-update`)
-  const canDelete = !permPrefix || has(`${permPrefix}-delete`)
-  const showCreate = canCreate && (!permPrefix || has(`${permPrefix}-store`))
+  const canEdit = !readOnly && (!permPrefix || has(`${permPrefix}-update`))
+  const canDelete = !readOnly && (!permPrefix || has(`${permPrefix}-delete`))
+  const showCreate = !readOnly && canCreate && (!permPrefix || has(`${permPrefix}-store`))
 
   // Row click → detail. Bail when the click landed on a real control (View/
   // Edit/Delete) so those keep their own handlers — no double-handling.

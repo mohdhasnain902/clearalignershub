@@ -82,6 +82,15 @@ teamExtrasRouter.post(
     const { user_id, team_ids } = parsed.data;
     const user = await prisma.user.findFirst({ where: { id: user_id, deletedAt: null } });
     if (!user) return fail(res, 404, "Not found");
+    // F-27: validate team references up front — an unknown id used to surface
+    // as a 500 (P2003) from createMany; a soft-deleted team must not be linked.
+    const found = await prisma.team.findMany({
+      where: { id: { in: team_ids }, deletedAt: null },
+      select: { id: true },
+    });
+    if (found.length !== new Set(team_ids).size) {
+      return fail(res, 422, "The selected team_ids is invalid.");
+    }
     // Idempotent: skip links that already exist (double-submit safe).
     const existing = await prisma.userTeam.findMany({ where: { userId: user_id } });
     const have = new Set(existing.map((e) => e.teamId));

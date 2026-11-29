@@ -47,6 +47,9 @@ model User {
   addedBy            Int?
   createdBy          Int?
   lastLogin          DateTime?
+  // F-20: bumped whenever credentials/access change; tokens carrying an older
+  // value are rejected so a password reset revokes every existing session.
+  tokenVersion       Int       @default(0)
   emailVerifiedAt    DateTime?
   deletedAt          DateTime?
   createdAt          DateTime  @default(now())
@@ -72,6 +75,12 @@ model Role {
   guid        String   @unique @default(uuid())
   name        String   @unique
   guardName   String   @default("api") // live portal guard is "api" (recon 2026-10-21)
+  // F-05/F-06: how much of the case table a holder of this role may see.
+  //   all   → every case (super_admin)
+  //   own   → cases they created / own / are routed to (client, sub_client)
+  //   stage → cases in workflow stages implied by their permissions, plus
+  //           any case assigned to them (internal staff)
+  caseScope   String   @default("stage")
   deletedAt   DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -249,6 +258,13 @@ model PatientCase {
   @@index([casePriority])
   @@index([createdBy])
   @@index([subClientId])
+  // F-25: the list query filters deletedAt + scope columns (client/stage
+  // assignees) and sorts by createdAt; these keep it off a full table scan.
+  @@index([deletedAt, createdAt])
+  @@index([clientId])
+  @@index([plannerId])
+  @@index([qaId])
+  @@index([postProcessingId])
 }
 
 model Image {

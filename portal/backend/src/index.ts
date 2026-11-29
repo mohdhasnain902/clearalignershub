@@ -2,8 +2,10 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import { prisma } from "./lib/prisma.js";
 import { fail } from "./lib/envelope.js";
+import { StatusMachineError } from "./lib/statusMachine.js";
 import { authRouter } from "./routes/auth.js";
 import { rolesRouter, rolesExtrasRouter } from "./routes/roles.js";
 import { permissionsRouter } from "./routes/permissions.js";
@@ -29,9 +31,22 @@ import {
 
 export function createApp() {
   const app = express();
+  // F-15: behind nginx without this every client shares the proxy IP, which
+  // makes the login rate limiter one global bucket (account lock-out DoS).
+  app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+  // F-15: this is a JSON API — CSP is the SPA's job, and uploaded PDFs/images
+  // are fetched from the dashboard origin, so allow cross-origin resources.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    })
+  );
   // Bearer-token auth → CORS without credentials; Vite proxies /api in dev.
-  app.use(cors());
-  app.use(express.json());
+  // Same-origin by default; set CORS_ORIGINS only when the SPA is hosted elsewhere.
+  app.use(cors({ origin: process.env.CORS_ORIGINS ? process.env.CORS_ORIGINS.split(",") : false }));
+  app.use(express.json({ limit: "1mb" }));
 
   // Liveness + DB reachability (tests + docker healthcheck later)
   app.get("/api/health", async (_req, res) => {
@@ -79,6 +94,9 @@ export function createApp() {
   // Terminal error handler — envelope, log server-side, never leak stack to client
   app.use(
     (err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+      // Status-machine errors thrown outside a local try (e.g. resolveClientId
+      // in store/update) must still be a clean 4xx, not a 500.
+      if (err instanceof StatusMachineError) return fail(res, err.httpStatus, err.message);
       console.error(err);
       return fail(res, 500, "Internal server error");
     }

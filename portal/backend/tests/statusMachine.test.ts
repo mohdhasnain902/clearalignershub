@@ -26,7 +26,7 @@ const ADMIN: Actor = {
   userId: 102,
   username: "admin",
   roles: ["super_admin"],
-  permissions: ["approve-case-by-ortho", "case-complete", "ready-for-qa", "need-more-case-info", "upload-stl-file", "upload-container-file"], // super_admin has all 80
+  permissions: ["approve-case-by-ortho", "case-complete", "ready-for-qa", "need-more-case-info", "upload-stl-file", "upload-container-file", "case-approve-plan", "case-direct-print-ready", "case-cancel"], // super_admin has every permission
 };
 const ORTHO: Actor = {
   userId: 103,
@@ -43,10 +43,13 @@ const POST: Actor = {
 const NO_PERMS: Actor = { userId: 105, username: "nobody", roles: ["client"], permissions: [] };
 
 // ---- pure guard tests ------------------------------------------------------
-test("guards: 3 Ready For QA — from any except {3,4,18} with perm", () => {
+test("guards: 3 Ready For QA — only from the queue {1,2,5,6,8} with perm", () => {
   assert.equal(canTransition(QA, 1, 3), true);
   assert.equal(canTransition(QA, 2, 3), true);
-  assert.equal(canTransition(QA, 7, 3), true);
+  assert.equal(canTransition(QA, 8, 3), true);
+  // F-10: in-production / terminal cases cannot be dragged back to QA.
+  assert.equal(canTransition(QA, 7, 3), false);
+  assert.equal(canTransition(QA, 11, 3), false);
   assert.equal(canTransition(QA, 3, 3), false);
   assert.equal(canTransition(QA, 4, 3), false);
   assert.equal(canTransition(QA, 18, 3), false);
@@ -151,6 +154,7 @@ let caseId = 0;
 
 test.before(async () => {
   // Clear leftovers from any prior failed run (before-hook failures can leave users).
+  await prisma.notification.deleteMany({ where: { user: { email: { endsWith: "@sm-test.local" } } } });
   await prisma.user.deleteMany({ where: { email: { endsWith: "@sm-test.local" } } });
   // Minimal users — roles not needed here (Actor is passed explicitly).
   const mk = (n: string) =>
@@ -188,6 +192,7 @@ test.after(async () => {
     }
     await prisma.patientCase.delete({ where: { id: caseId } }).catch(() => {});
   }
+  await prisma.notification.deleteMany({ where: { user: { email: { endsWith: "@sm-test.local" } } } });
   await prisma.user.deleteMany({ where: { email: { endsWith: "@sm-test.local" } } });
 });
 

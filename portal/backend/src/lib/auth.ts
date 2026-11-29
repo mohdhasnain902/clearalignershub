@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { prisma } from "./prisma.js";
 import { fail } from "./envelope.js";
+import { effectivePermissions } from "./effectivePermissions.js";
 
 // Coerce to string before the guard so TS narrowing inside the functions below is sound.
 const SECRET: string = process.env.JWT_SECRET ?? "";
@@ -16,16 +17,28 @@ if (!SECRET) {
 
 const TOKEN_TTL = "7d";
 
-export function signAccessToken(userId: number): string {
+export function signAccessToken(userId: number, tokenVersion = 0): string {
   // JWT spec: `sub` must be a string — sign stringified, parse back on verify.
-  return jwt.sign({ sub: String(userId), typ: "access" }, SECRET, { expiresIn: TOKEN_TTL });
+  // `ver` (F-20) is compared against User.tokenVersion on every request.
+  return jwt.sign(
+    { sub: String(userId), typ: "access", ver: tokenVersion },
+    SECRET,
+    { expiresIn: TOKEN_TTL }
+  );
 }
 
-export function verifyAccessToken(token: string): number | null {
+export interface TokenClaims {
+  userId: number;
+  tokenVersion: number;
+}
+
+export function verifyAccessToken(token: string): TokenClaims | null {
   try {
     const payload = jwt.verify(token, SECRET) as jwt.JwtPayload;
     if (payload.typ !== "access" || typeof payload.sub !== "string") return null;
-    return Number(payload.sub);
+    // Tokens minted before F-20 have no `ver`; treat them as version 0.
+    const ver = typeof payload.ver === "number" ? payload.ver : 0;
+    return { userId: Number(payload.sub), tokenVersion: ver };
   } catch {
     return null;
   }
@@ -46,6 +59,8 @@ export interface AuthContext {
   };
   roleNames: string[];
   permSlugs: string[];
+  /** Union of the actor's Role.caseScope values: all | own | stage. */
+  caseScopes: string[];
 }
 
 declare global {
@@ -69,11 +84,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   try {
     const token = extractBearer(req);
     if (!token) return fail(res, 401, "Unauthenticated.");
-    const userId = verifyAccessToken(token);
-    if (!userId) return fail(res, 401, "Unauthenticated.");
+    const claims = verifyAccessToken(token);
+    if (!claims) return fail(res, 401, "Unauthenticated.");
 
     const user = await prisma.user.findUnique({
-      where: { id: userId },
+      where: { id: claims.userId },
       include: {
         roles: {
           include: {
@@ -87,18 +102,21 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       },
     });
 
-    if (!user || user.deletedAt !== null || user.is_active !== 1) {
+    // F-08: the user form writes `status`; login and every request check
+    // `is_active`. Both must agree — either column saying 0 means inactive.
+    if (!user || user.deletedAt !== null || user.is_active !== 1 || user.status !== 1) {
+      return fail(res, 401, "Unauthenticated.");
+    }
+    // F-20: password reset / deactivation / delete bumps tokenVersion, which
+    // invalidates every token issued before that change.
+    if (claims.tokenVersion !== user.tokenVersion) {
       return fail(res, 401, "Unauthenticated.");
     }
 
-    const roleNames: string[] = [];
-    const permSlugs: string[] = [];
-    for (const ur of user.roles) {
-      roleNames.push(ur.role.name);
-      for (const rp of ur.role.permissions) permSlugs.push(rp.permission.name);
-    }
+    // Role-only, soft-delete aware (F-02 / F-03), scope-aware (F-05/F-06).
+    const { roleNames, permSlugs, caseScopes } = effectivePermissions(user.roles);
 
-    req.auth = { userId: user.id, user, roleNames, permSlugs };
+    req.auth = { userId: user.id, user, roleNames, permSlugs, caseScopes };
     next();
   } catch (err) {
     next(err);

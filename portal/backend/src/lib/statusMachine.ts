@@ -60,8 +60,10 @@ export const STATUS_LABELS: Record<number, string> = {
 // ---------------------------------------------------------------------------
 // Transition guard matrix (blueprint §7.3). Labels are VERBATIM sic (leading/
 // trailing spaces are contract — see blueprint §341). from: allowed current
-// statuses; notFrom: excluded current statuses; perm: required permission;
-// superAdminOnly: D1/D3 gate (replaces CAaligner@cco username checks).
+// statuses; notFrom: excluded current statuses; perm: required permission.
+// F-06: the old D1/D3 role-name gates (super_admin) are now real permissions
+// (case-approve-plan / case-direct-print-ready / case-cancel) so super_admin
+// can delegate them.
 // ---------------------------------------------------------------------------
 export interface TransitionDef {
   to: number;
@@ -69,14 +71,15 @@ export interface TransitionDef {
   from?: number[]; // exact-match list
   notFrom?: number[]; // exclusion list
   perm?: string; // required permission slug
-  superAdminOnly?: boolean; // D1 (9-from-15, 15, 19) / D3 (16)
-  // Alternative guard branch (OR): used by 9 (from 15 + super_admin).
-  alt?: { from: number[]; perm?: string; superAdminOnly?: boolean };
+  // Alternative guard branch (OR): used by 9 (from 15 + approve-plan).
+  alt?: { from: number[]; perm?: string };
 }
 
 export const TRANSITIONS: TransitionDef[] = [
-  { to: 3, label: "Ready For QA", notFrom: [3, 18], perm: "ready-for-qa" },
-  { to: 4, label: "Need More Info", notFrom: [4, 18], perm: "need-more-case-info" },
+  // F-10/Q9: build a real queue list instead of "everything except", so a
+  // cancelled or in-production case can never be dragged back to QA.
+  { to: 3, label: "Ready For QA", from: [1, 2, 5, 6, 8], perm: "ready-for-qa" },
+  { to: 4, label: "Need More Info", from: [1, 2, 3, 5, 6, 8], perm: "need-more-case-info" },
   { to: 5, label: "Update case", from: [4], perm: "update-case-info" },
   { to: 6, label: "Reject Planner Case", from: [3], perm: "reject-planner-case" },
   { to: 7, label: "Approve Treatement plan", from: [3], perm: "approve-planner-case" },
@@ -86,18 +89,18 @@ export const TRANSITIONS: TransitionDef[] = [
     label: " Need Step Files", // leading space is sic
     from: [7],
     perm: "approve-case-by-ortho",
-    // D1: super_admin replaces username = CAaligner@cco on the from-15 branch.
-    alt: { from: [15], perm: "approve-case-by-ortho", superAdminOnly: true },
+    // D1 (replaces username = CAaligner@cco on the from-15 branch).
+    alt: { from: [15], perm: "case-approve-plan" },
   },
   { to: 10, label: "Need Container Files", from: [7], perm: "approve-case-by-ortho" },
   { to: 11, label: "Ready Stl Files", from: [9, 13], perm: "upload-stl-file" }, // Form B
   { to: 12, label: "Ready Container Files", from: [10, 14], perm: "upload-container-file" }, // Form B
   { to: 13, label: "Need Stl Files Modification ", from: [11], perm: "case-step-files-modification" }, // trailing space sic
   { to: 14, label: " Need Continer Files Modification", from: [12], perm: "case-container-files-modification" }, // leading space sic
-  { to: 15, label: "Approve Plan", from: [7], perm: "approve-case-by-ortho", superAdminOnly: true }, // D1
-  { to: 16, label: "Direct printing files ready", from: [15], superAdminOnly: true }, // D3 (new setter, not in original UI)
+  { to: 15, label: "Approve Plan", from: [7], perm: "case-approve-plan" }, // D1
+  { to: 16, label: "Direct printing files ready", from: [15], perm: "case-direct-print-ready" }, // D3
   { to: 18, label: "Complete Case", from: [11, 12, 16], perm: "case-complete" },
-  { to: 19, label: "Cancel Case", from: [7], perm: "approve-case-by-ortho", superAdminOnly: true }, // D1
+  { to: 19, label: "Cancel Case", from: [7], perm: "case-cancel" }, // D1
 ];
 
 // No transition targets 1 (intake), 2 (set via assignment Q5 — Phase 4),
@@ -119,20 +122,10 @@ export function isSuperAdmin(actor: Actor): boolean {
 
 // ---------------------------------------------------------------------------
 // Stage visibility (extension beyond casesportal parity, 2026-10-20).
-// The original portal's internal ops table showed ALL cases to every internal
-// role; this map narrows that by permission — the same lever super_admin
-// already controls. Each transition permission implies the case statuses it
-// is the working action for. Hand-curated against the §7.3 matrix + seed
-// ROLE_BINDINGS (prisma/seed.ts): a notFrom-based derivation would leak
-// downstream stages (ready-for-qa's notFrom allows every status except
-// 3,4,18 — far wider than intake's real queue).
-// Rules:
-//   - super_admin           → all statuses (null = no filter)
-//   - client / sub_client   → own-case OR-scope only (null = no status
-//     filter; the OR-scope in cases.ts still applies)
-//   - any other role        → union of statuses implied by held perms;
-//     archive 18/19 auto-added when ≥1 perm is mapped; empty set = sees
-//     nothing (least privilege).
+// Derived ONLY from held permissions (F-06) — role names are labels super_admin
+// can create freely and must never decide access. The caller combines this
+// with Role.caseScope (lib/caseAccess.ts); cases assigned to the actor are
+// always visible there (F-09).
 // ---------------------------------------------------------------------------
 export const STATUS_PERM_SCOPE: Record<string, number[]> = {
   "ready-for-qa": [1, 2, 5, 6],
@@ -140,8 +133,11 @@ export const STATUS_PERM_SCOPE: Record<string, number[]> = {
   "update-case-info": [4],
   "reject-planner-case": [2, 3],
   "approve-planner-case": [2, 3],
-  "need-case-modification": [3, 7],
+  "need-case-modification": [3, 7, 8],
   "approve-case-by-ortho": [7, 15],
+  "case-approve-plan": [7, 15],
+  "case-direct-print-ready": [15],
+  "case-cancel": [7],
   "upload-stl-file": [9, 13],
   "upload-container-file": [10, 14],
   "case-step-files-modification": [11],
@@ -150,13 +146,11 @@ export const STATUS_PERM_SCOPE: Record<string, number[]> = {
 };
 
 /**
- * Whitelist of case statuses the actor may see, or `null` = no status filter
- * (super_admin: everything; client/sub_client: own-case scope only, applied
- * separately). Pure — no DB access.
+ * Statuses an internal ("stage") role may see, derived only from held
+ * permissions. Archive (18/19) is added for any pipeline participant. An empty
+ * result means the actor sees nothing stage-wise (least privilege).
  */
-export function statusesVisibleTo(roleNames: string[], permSlugs: string[]): number[] | null {
-  if (roleNames.includes("super_admin")) return null;
-  if (roleNames.includes("client") || roleNames.includes("sub_client")) return null;
+export function statusesVisibleTo(permSlugs: string[]): number[] {
   const seen = new Set<number>();
   for (const slug of permSlugs) {
     for (const s of STATUS_PERM_SCOPE[slug] ?? []) seen.add(s);
@@ -171,16 +165,17 @@ export function statusesVisibleTo(roleNames: string[], permSlugs: string[]): num
 function branchPasses(
   actor: Actor,
   current: number,
-  b: { from?: number[]; perm?: string; superAdminOnly?: boolean }
+  b: { from?: number[]; perm?: string }
 ): boolean {
   if (b.from && !b.from.includes(current)) return false;
   if (b.perm && !actor.permissions.includes(b.perm)) return false;
-  if (b.superAdminOnly && !isSuperAdmin(actor)) return false; // D1/D3
   return true;
 }
 
 /** Pure guard check: is actor allowed to move `current` → `to`? */
 export function canTransition(actor: Actor, current: number, to: number): boolean {
+  // Terminal statuses are terminal (F-10): nothing leaves 18/19.
+  if (current === STATUS.CASE_COMPLETED || current === STATUS.CASE_CANCELLED) return false;
   for (const t of TRANSITIONS) {
     if (t.to !== to) continue;
     // Primary branch: notFrom (exclusion) or from (exact list).
@@ -189,7 +184,6 @@ export function canTransition(actor: Actor, current: number, to: number): boolea
     if (t.from) primary = t.from.includes(current);
     if (t.notFrom && t.from) primary = !t.notFrom.includes(current) && t.from.includes(current);
     if (t.perm && !actor.permissions.includes(t.perm)) primary = false;
-    if (t.superAdminOnly && !isSuperAdmin(actor)) primary = false;
     if (primary) return true;
     // Alt branch (OR) — e.g. 9 from 15.
     if (t.alt && branchPasses(actor, current, t.alt)) return true;
@@ -329,7 +323,15 @@ export async function applyStatusChange(
 
   // Single transaction: case.status + CaseStatusUser + comments (Q4).
   return prisma.$transaction(async (tx) => {
-    await tx.patientCase.update({ where: { id: caseId }, data: { status: to } });
+    // Optimistic lock (F-10): two concurrent clicks must not both pass the
+    // guard read above. Update only if the status is still what we validated.
+    const moved = await tx.patientCase.updateMany({
+      where: { id: caseId, status: kase.status, deletedAt: null },
+      data: { status: to },
+    });
+    if (moved.count !== 1) {
+      throw new StatusMachineError(409, "The case status changed while you were working. Reload and try again.");
+    }
 
     // userId on the history row = Q6 routed user (the case-role owner for the
     // target status), NOT the actor — this is what the original does.
@@ -349,6 +351,18 @@ export async function applyStatusChange(
       const c = await tx.caseStatusComment.create({ data: { caseStatusUserId: row.id, body } });
       commentIds.push(c.id);
     }
+
+    // F-28: notify the person the case is routed to (bell/badge otherwise
+    // stays empty in real use).
+    await tx.notification.create({
+      data: {
+        title: `Case ${kase.caseId ?? kase.id}: ${STATUS_LABELS[to] ?? to}`,
+        body: `Status changed to ${STATUS_LABELS[to] ?? to}`,
+        urlAction: `/case-detail/${kase.guid}`,
+        userId: routedUserId,
+        createdBy: actor.userId,
+      },
+    });
 
     return { caseId, caseStatus: to, statusUserId: row.id, routedUserId, commentIds };
   });

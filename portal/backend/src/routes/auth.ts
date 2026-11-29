@@ -20,6 +20,9 @@ import {
   clearLoginFailures,
 } from "../lib/rateLimit.js";
 import { computeUserCounts, userJson } from "../lib/userJson.js";
+import { caseScopeWhere } from "../lib/caseAccess.js";
+import { statusesVisibleTo } from "../lib/statusMachine.js";
+import { requirePermission } from "../middleware/rbac.js";
 
 export const authRouter = Router();
 
@@ -64,7 +67,8 @@ authRouter.post(
     };
 
     if (!user) return invalid();
-    if (user.deletedAt !== null || user.is_active !== 1) return invalid();
+    // F-08: both columns must say active — the user form writes `status`.
+    if (user.deletedAt !== null || user.is_active !== 1 || user.status !== 1) return invalid();
 
     const match = await bcrypt.compare(password, user.passwordHash);
     if (!match) return invalid();
@@ -76,7 +80,7 @@ authRouter.post(
       data: { lastLogin: new Date() },
     }).catch(() => undefined);
 
-    const token = signAccessToken(user.id);
+    const token = signAccessToken(user.id, user.tokenVersion);
     // Login returns the token only; SPA bootstraps via get_user_from_token (recon §4.1).
     return ok(res, { token }, "Login successful");
   })
@@ -88,12 +92,17 @@ authRouter.post(
 // role_name = primary (first) role — same convention as fullUserJson (users.ts).
 // ---------------------------------------------------------------------------
 async function bootstrapPayload(auth: AuthContext) {
-  const [counts] = await Promise.all([computeUserCounts(auth.userId)]);
+  // F-13: counts are scoped to what this user can actually list.
+  const counts = await computeUserCounts(auth.userId, caseScopeWhere(auth));
+  // F-19: the SPA decides tiles/buttons from permissions + scope, never role names.
+  const wide = auth.caseScopes.some((s) => s === "all" || s === "own");
   return {
     ...userJson(auth.user as never, counts),
     role_name: auth.roleNames[0] ?? null,
     roles: auth.roleNames,
     permissions: auth.permSlugs,
+    case_scopes: auth.caseScopes,
+    visible_statuses: wide ? null : statusesVisibleTo(auth.permSlugs),
   };
 }
 
@@ -136,13 +145,20 @@ async function passwordUpdateHandler(req: import("express").Request, res: import
   if (!match) return fail(res, 422, "Current password is incorrect");
 
   const passwordHash = await bcrypt.hash(password, 10);
-  await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+  // F-20: revocation is implicit in the session — bump the version so every
+  // previously issued token (including this request's) stops working.
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash, tokenVersion: { increment: 1 } },
+  });
   return ok(res, null, "Password updated");
 }
 
 // D4: one primary endpoint + second alias route (original shipped two identical paths).
-authRouter.post("/password/update", requireAuth, asyncHandler(passwordUpdateHandler));
-authRouter.post("/user/password-update", requireAuth, asyncHandler(passwordUpdateHandler));
+// F-29/Q7: the SPA already gates these routes on `reset-password`; the API
+// must agree instead of letting every logged-in user through.
+authRouter.post("/password/update", requireAuth, requirePermission("reset-password"), asyncHandler(passwordUpdateHandler));
+authRouter.post("/user/password-update", requireAuth, requirePermission("reset-password"), asyncHandler(passwordUpdateHandler));
 
 // ---------------------------------------------------------------------------
 // POST /api/user/profile-pic-update — multipart field `profile_pic`,

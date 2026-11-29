@@ -85,7 +85,7 @@ export default function App() {
                     <Route path="/dashboard" element={<UserDashboard />} />
                     <Route path="/history" element={<HistoryListPage />} />
                     <Route path="/history-detail/:guid" element={<HistoryDetailPage />} />
-                    <Route path="/completed-cases" element={<CompletedCasesPage />} />
+                    {gated('patient-cases-list', '/completed-cases', <CompletedCasesPage />)}
                     <Route path="/notifications" element={<NotificationsPage />} />
 
                     {gated('reset-password', '/reset-password', <ResetPasswordPage />)}

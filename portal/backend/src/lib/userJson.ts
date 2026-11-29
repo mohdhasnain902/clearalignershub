@@ -8,6 +8,7 @@
 //   - notifications_admin_count / notifications_case_submission_count → unread
 //     rows for this user (SPA picks by role for the header badge, FRONTEND §11)
 //   - device_token: column does not exist in our schema → always null (parity key)
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 
 // Status constants (DATA-MODEL §2; 17 is dead, 18 completed, 19 canceled)
@@ -52,7 +53,15 @@ export interface UserCounts {
   [k: string]: number;
 }
 
-export async function computeUserCounts(uid: number): Promise<UserCounts> {
+/**
+ * `scope` limits the dashboard totals to what this actor may actually see
+ * (F-13: a client's tiles used to show every client's case count). Soft-
+ * deleted cases are excluded from every counter.
+ */
+export async function computeUserCounts(
+  uid: number,
+  scope: Prisma.PatientCaseWhereInput = {}
+): Promise<UserCounts> {
   const inv = involved(uid);
   const [
     createdUser,
@@ -72,25 +81,33 @@ export async function computeUserCounts(uid: number): Promise<UserCounts> {
     total,
     byStatus,
   ] = await Promise.all([
-    prisma.patientCase.count({ where: { createdBy: uid } }),
-    prisma.patientCase.count({ where: { assignTo: uid } }),
-    prisma.patientCase.count({ where: { plannerId: uid } }),
-    prisma.patientCase.count({ where: { qaId: uid } }),
-    prisma.patientCase.count({ where: { postProcessingId: uid } }),
+    prisma.patientCase.count({ where: { deletedAt: null, createdBy: uid } }),
+    prisma.patientCase.count({ where: { deletedAt: null, assignTo: uid } }),
+    prisma.patientCase.count({ where: { deletedAt: null, plannerId: uid } }),
+    prisma.patientCase.count({ where: { deletedAt: null, qaId: uid } }),
+    prisma.patientCase.count({ where: { deletedAt: null, postProcessingId: uid } }),
     // "my" = submitted by me OR owned by my client account
-    prisma.patientCase.count({ where: { OR: [{ createdBy: uid }, { clientId: uid }] } }),
-    prisma.patientCase.count({ where: { subClient: { clientId: uid } } }),
     prisma.patientCase.count({
-      where: { AND: [inv, { status: { notIn: [S_COMPLETED, S_CANCELED] } }] },
+      where: { deletedAt: null, OR: [{ createdBy: uid }, { clientId: uid }] },
     }),
-    prisma.patientCase.count({ where: { AND: [inv, { status: S_PENDING_APPROVAL }] } }),
-    prisma.patientCase.count({ where: { AND: [inv, { status: S_STEP_FILEA_READY }] } }),
-    prisma.patientCase.count({ where: { AND: [inv, { status: S_NEED_INFO }] } }),
-    prisma.patientCase.count({ where: { AND: [inv, { status: S_NEED_MODIFICATION }] } }),
-    prisma.patientCase.count({ where: { AND: [inv, { status: S_COMPLETED }] } }),
+    prisma.patientCase.count({ where: { deletedAt: null, subClient: { clientId: uid } } }),
+    prisma.patientCase.count({
+      where: { deletedAt: null, AND: [inv, { status: { notIn: [S_COMPLETED, S_CANCELED] } }] },
+    }),
+    prisma.patientCase.count({
+      where: { deletedAt: null, AND: [inv, { status: S_PENDING_APPROVAL }] },
+    }),
+    prisma.patientCase.count({
+      where: { deletedAt: null, AND: [inv, { status: S_STEP_FILEA_READY }] },
+    }),
+    prisma.patientCase.count({ where: { deletedAt: null, AND: [inv, { status: S_NEED_INFO }] } }),
+    prisma.patientCase.count({
+      where: { deletedAt: null, AND: [inv, { status: S_NEED_MODIFICATION }] },
+    }),
+    prisma.patientCase.count({ where: { deletedAt: null, AND: [inv, { status: S_COMPLETED }] } }),
     prisma.notification.count({ where: { userId: uid, isRead: 0 } }),
-    prisma.patientCase.count(),
-    prisma.patientCase.groupBy({ by: ["status"], _count: true }),
+    prisma.patientCase.count({ where: { deletedAt: null, AND: [scope] } }),
+    prisma.patientCase.groupBy({ by: ["status"], where: { deletedAt: null, AND: [scope] }, _count: true }),
   ]);
 
   const counts: UserCounts = {

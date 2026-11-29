@@ -159,7 +159,7 @@ export default function AllCasesPage() {
 
   // Map F-A — role-gated options (blueprint §11.4 Q2).
   const faOptions = useMemo(
-    () => mapFAOptions(user?.roles ?? [], user?.username ?? null),
+    () => mapFAOptions(user?.permissions ?? []),
     [user?.roles, user?.username],
   )
 

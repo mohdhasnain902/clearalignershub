@@ -16,6 +16,8 @@ export default function PermissionsListPage() {
       listEndpoint={(q) => permissionsApi.list(q)}
       removeEndpoint={(id) => permissionsApi.remove(id)}
       permPrefix="permissions"
+      // Q5: permission slugs are defined in application code (406/405 on write).
+      readOnly
       columns={[
         // sortKey = backend sortFields whitelist key (permissions.ts §10).
         { key: 'name', header: 'Name', render: (r) => r.name, sortKey: 'name' },

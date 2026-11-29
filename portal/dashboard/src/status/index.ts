@@ -77,11 +77,10 @@ export interface StatusOption {
  *   ('Approved Plan') + 19 ('Canceled Case') + 18 ('Case completed').
  * Omits 16/17 (blueprint §11.4 Q1).
  *
- * Role gate (user decision 2026-10-15, blueprint Q2 bundle evidence):
- * options 15 and 19 render ONLY for role `super_admin` (role_name from the
- * session user's roles[]) OR username 'CAaligner@cco'. Other roles get 15
- * options (Select + 1..14 + 18). Use mapFAOptions(roles, username) — do not
- * consume MAP_F_A directly in the page.
+ * Permission gate (F-06/F-18 — role names never decide access):
+ * option 15 renders only for `case-approve-plan` holders, option 19 only for
+ * `case-cancel` holders. Everyone else gets Select + 1..14 + 18.
+ * Use mapFAOptions(permissions) — do not consume F_A_SUPER_ADMIN directly.
  */
 const F_A_SUPER_ADMIN: StatusOption[] = [
   { value: '', label: 'Select ' }, // sic — trailing space is contract
@@ -106,15 +105,16 @@ const F_A_SUPER_ADMIN: StatusOption[] = [
 
 /**
  * Map F-A options for the current session user (blueprint §11.4 Q2 gate).
- * @param roles    user.roles[] from useAuth() (role slugs)
- * @param username user.username from useAuth() ('CAaligner@cco bypasses the role check)
+ * F-18: gated by the same permissions the API enforces, never by username or
+ * role name. 15/19 appear only for case-approve-plan / case-cancel holders.
+ * @param permissions user.permissions[] from useAuth()
  */
-export function mapFAOptions(roles: readonly string[] = [], username?: string | null): StatusOption[] {
-  const isSuperAdmin =
-    username === 'CAaligner@cco' || roles.includes('super_admin')
-  if (isSuperAdmin) return F_A_SUPER_ADMIN
-  // Non-super_admin: drop 15 + 19 → 15 options (Select + 1..14 + 18).
-  return F_A_SUPER_ADMIN.filter((o) => o.value !== '15' && o.value !== '19')
+export function mapFAOptions(permissions: readonly string[] = []): StatusOption[] {
+  return F_A_SUPER_ADMIN.filter((o) => {
+    if (o.value === '15') return permissions.includes('case-approve-plan')
+    if (o.value === '19') return permissions.includes('case-cancel')
+    return true
+  })
 }
 
 /**
@@ -137,102 +137,18 @@ export const MAP_CASE_TYPES: CaseTypeOption[] = [
   { value: 'Full arch correction', label: 'Full arch correction' },
 ]
 
-// ---------------------------------------------------------------------------
-// TRANSITIONS + canTransition — frontend mirror of backend
-// portal/backend/src/lib/statusMachine.ts (blueprint §7.3).
-// D1: super_admin replaces CAaligner@cco username gates.
-// Labels are VERBATIM sic (leading/trailing spaces are contract).
-// Form A options must use these labels; never invent labels.
-// ---------------------------------------------------------------------------
+// F-10: the frontend no longer mirrors the transition matrix. The list of
+// options comes from GET /patient_cases/:id/transitions, so a button can
+// never be offered that the API would reject.
 
-export interface TransitionDef {
+export interface TransitionOption {
   to: number
   label: string
-  from?: number[]
-  notFrom?: number[]
-  perm?: string
-  superAdminOnly?: boolean
-  alt?: { from: number[]; perm?: string; superAdminOnly?: boolean }
-}
-
-export const TRANSITIONS: TransitionDef[] = [
-  { to: 3, label: 'Ready For QA', notFrom: [3, 4, 18], perm: 'ready-for-qa' },
-  { to: 4, label: 'Need More Info', notFrom: [3, 4, 18], perm: 'need-more-case-info' },
-  { to: 5, label: 'Update case', from: [4], perm: 'update-case-info' },
-  { to: 6, label: 'Reject Planner Case', from: [3], perm: 'reject-planner-case' },
-  { to: 7, label: 'Approve Treatement plan', from: [3], perm: 'approve-planner-case' },
-  { to: 8, label: 'Need Modifications', from: [7], perm: 'need-case-modification' },
-  {
-    to: 9,
-    label: ' Need Step Files', // leading space is sic
-    from: [7],
-    perm: 'approve-case-by-ortho',
-    alt: { from: [15], perm: 'approve-case-by-ortho', superAdminOnly: true },
-  },
-  { to: 10, label: 'Need Container Files', from: [7], perm: 'approve-case-by-ortho' },
-  { to: 11, label: 'Ready Stl Files', from: [9, 13], perm: 'upload-stl-file' },
-  { to: 12, label: 'Ready Container Files', from: [10, 14], perm: 'upload-container-file' },
-  { to: 13, label: 'Need Stl Files Modification ', from: [11], perm: 'case-step-files-modification' },
-  { to: 14, label: ' Need Continer Files Modification', from: [12], perm: 'case-container-files-modification' },
-  { to: 15, label: 'Approve Plan', from: [7], perm: 'approve-case-by-ortho', superAdminOnly: true },
-  { to: 16, label: 'Direct printing files ready', from: [15], superAdminOnly: true },
-  { to: 18, label: 'Complete Case', from: [11, 12, 16], perm: 'case-complete' },
-  { to: 19, label: 'Cancel Case', from: [7], perm: 'approve-case-by-ortho', superAdminOnly: true },
-]
-
-export interface TransitionActor {
-  permissions: readonly string[]
-  roles: readonly string[]
-}
-
-function isSuperAdmin(actor: TransitionActor): boolean {
-  return actor.roles.includes('super_admin') || (actor as { username?: string }).username === 'CAaligner@cco'
-}
-
-function branchPasses(
-  actor: TransitionActor,
-  current: number,
-  b: { from?: number[]; perm?: string; superAdminOnly?: boolean },
-): boolean {
-  if (b.from && !b.from.includes(current)) return false
-  if (b.perm && !actor.permissions.includes(b.perm)) return false
-  if (b.superAdminOnly && !isSuperAdmin(actor)) return false
-  return true
-}
-
-/**
- * Pure guard: can the actor move `current` → `to`?
- * Mirrors backend canTransition — frontend UX filter only (server re-checks).
- */
-export function canTransition(actor: TransitionActor, current: number, to: number): boolean {
-  for (const t of TRANSITIONS) {
-    if (t.to !== to) continue
-    let primary = true
-    if (t.notFrom) primary = !t.notFrom.includes(current)
-    if (t.from) primary = t.from.includes(current)
-    if (t.notFrom && t.from) primary = !t.notFrom.includes(current) && t.from.includes(current)
-    if (t.perm && !actor.permissions.includes(t.perm)) primary = false
-    if (t.superAdminOnly && !isSuperAdmin(actor)) primary = false
-    if (primary) return true
-    if (t.alt && branchPasses(actor, current, t.alt)) return true
-  }
-  return false
-}
-
-/** Form A option list (labels verbatim from TRANSITIONS). */
-export function availableTransitions(
-  actor: TransitionActor,
-  current: number,
-): { to: number; label: string }[] {
-  return TRANSITIONS.filter((t) => canTransition(actor, current, t.to)).map((t) => ({
-    to: t.to,
-    label: t.label,
-  }))
 }
 
 /** Form B option list — Ready Stl / Ready Container only (§7 Form B). */
-export function formBOptions(actor: TransitionActor, current: number): { to: number; label: string }[] {
-  return availableTransitions(actor, current).filter((o) => o.to === 11 || o.to === 12)
+export function formBOptions(options: TransitionOption[]): TransitionOption[] {
+  return options.filter((o) => o.to === 11 || o.to === 12)
 }
 
 

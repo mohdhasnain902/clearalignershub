@@ -22,7 +22,8 @@ import { requireAuth, type AuthContext } from "../lib/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
 import { paginate, parsePage } from "../lib/paginate.js";
 import { activeMatch } from "../lib/crud.js";
-import { saveToCaseDir, streamFile, actorCanAccessCase, STORAGE_DIR } from "./cases.js";
+import { saveToCaseDir, streamFile, tmpUploadStorage, STORAGE_DIR } from "./cases.js";
+import { canAccessCase, caseScopeWhere } from "../lib/caseAccess.js";
 
 export const casePlansRouter = Router(); //        /api/case_plans
 export const casePlanMiscRouter = Router(); //      /api  (/case_plan_upload_detail, /uploads/pdf)
@@ -35,8 +36,8 @@ const MAX_UPLOAD = 200 * 1024 * 1024;
 const PLAN_EXT = new Set([".pdf", ".jpg", ".jpeg", ".png", ".webp", ".zip"]);
 
 const planUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_UPLOAD },
+  storage: tmpUploadStorage,
+  limits: { fileSize: MAX_UPLOAD, files: 15, fields: 60 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (PLAN_EXT.has(ext)) return cb(null, true);
@@ -126,11 +127,16 @@ async function findPlan(param: string) {
 }
 
 // p_case_id accepts case guid OR numeric case id (parity with cases router).
-async function requireCase(param: string) {
+// Actor-scoped (F-17): plans were readable/writable across clients.
+async function requireCase(param: string, actor: AuthContext) {
   const q = String(param ?? "").trim();
   if (!q) return null;
-  return prisma.patientCase.findFirst({ where: activeMatch(q) });
+  const kase = await prisma.patientCase.findFirst({ where: activeMatch(q) });
+  return kase && (await canAccessCase(actor, kase.id)) ? kase : null;
 }
+
+/** Plans are frozen once the case is completed or cancelled. */
+const isClosed = (status: number) => status === 18 || status === 19;
 
 // ---------------------------------------------------------------------------
 // GET /api/case_plans — list all (paginator).
@@ -141,8 +147,10 @@ casePlansRouter.get(
   requirePermission("case-plans-list"),
   asyncHandler(async (req, res) => {
     const { page, perPage, skip, take } = parsePage(req);
-    const total = await prisma.casePlan.count();
+    const where = { pCase: { is: { deletedAt: null, AND: [caseScopeWhere(req.auth!)] } } };
+    const total = await prisma.casePlan.count({ where });
     const rows = await prisma.casePlan.findMany({
+      where,
       orderBy: { createdAt: "desc" },
       skip,
       take,
@@ -156,7 +164,7 @@ casePlansRouter.get(
 // Reconstructs rows from `case_plans` JSON (non-file fields, index-aligned)
 // × `ipr_chart_files[i]`; optional `ipr_chart_zip` attaches to the first row.
 // ---------------------------------------------------------------------------
-const countInt = z.coerce.number().int().optional().nullable();
+const countInt = z.coerce.number().int().min(0).optional().nullable();
 
 const uploadRowSchema = z.object({
   simulation_link_url: z.string().optional().default(""),
@@ -168,12 +176,16 @@ const uploadRowSchema = z.object({
 casePlansRouter.post(
   "/upload",
   requireAuth,
-  requirePermission("case-plans-store", "case-plan-update"),
+  // F-17: holding only an *update* permission must not let you create plans.
+  requirePermission("case-plans-store"),
   handlePlanUpload,
   asyncHandler(async (req, res) => {
     const auth = req.auth as AuthContext;
-    const kase = await requireCase(text(req.body.p_case_id));
+    const kase = await requireCase(text(req.body.p_case_id), auth);
     if (!kase) return fail(res, 422, "The p_case_id field is invalid.");
+    if (isClosed(kase.status)) {
+      return fail(res, 422, "Plans cannot be changed on completed or cancelled cases.");
+    }
 
     // case_plans = JSON string of non-file rows (index-aligned to the files).
     let jsonRows: unknown[] = [];
@@ -236,9 +248,13 @@ casePlansRouter.post(
 
     const kase = await prisma.patientCase.findUnique({
       where: { id: plan.pCaseId },
-      select: { guid: true },
+      select: { guid: true, status: true, deletedAt: true },
     });
-    if (!kase) return fail(res, 404, "Not found");
+    if (!kase || kase.deletedAt) return fail(res, 404, "Not found");
+    if (!(await canAccessCase(req.auth!, plan.pCaseId))) return fail(res, 404, "Not found");
+    if (isClosed(kase.status)) {
+      return fail(res, 422, "Plans cannot be changed on completed or cancelled cases.");
+    }
 
     const f = singleChart(req.files as Express.Multer.File[] | undefined);
     const data: Record<string, unknown> = {};
@@ -247,6 +263,19 @@ casePlansRouter.post(
     }
     if (typeof req.body.text_notes === "string") {
       data.textNotes = req.body.text_notes || null;
+    }
+    // F-17: aligner counts used to be silently ignored on edit.
+    for (const [key, col] of [
+      ["upper_aligner_count", "upperAlignerCount"],
+      ["lower_aligner_count", "lowerAlignerCount"],
+    ] as const) {
+      const raw = req.body[key];
+      if (raw === undefined) continue;
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < 0) {
+        return fail(res, 422, `The ${key.replace(/_/g, " ")} must be a non-negative integer.`);
+      }
+      data[col] = n;
     }
     if (f) data.iprChart = saveToCaseDir(kase.guid, f);
 
@@ -276,8 +305,11 @@ casePlansRouter.post(
       return fail(res, 422, parsed.error.issues[0]?.message ?? "Invalid input");
     }
     const auth = req.auth as AuthContext;
-    const kase = await requireCase(parsed.data.p_case_id);
+    const kase = await requireCase(parsed.data.p_case_id, auth);
     if (!kase) return fail(res, 422, "The p_case_id field is invalid.");
+    if (isClosed(kase.status)) {
+      return fail(res, 422, "Plans cannot be changed on completed or cancelled cases.");
+    }
 
     const row = await prisma.casePlan.create({
       data: {
@@ -301,7 +333,7 @@ casePlansRouter.get(
   requireAuth,
   requirePermission("case-plans-list"),
   asyncHandler(async (req, res) => {
-    const kase = await requireCase(req.params.caseId);
+    const kase = await requireCase(req.params.caseId, req.auth!);
     if (!kase) return fail(res, 404, "Not found");
     const rows = await prisma.casePlan.findMany({
       where: { pCaseId: kase.id },
@@ -321,6 +353,7 @@ casePlansRouter.delete(
   asyncHandler(async (req, res) => {
     const plan = await findPlan(req.params.id);
     if (!plan) return fail(res, 404, "Not found");
+    if (!(await canAccessCase(req.auth!, plan.pCaseId))) return fail(res, 404, "Not found");
     await prisma.casePlan.delete({ where: { id: plan.id } });
     return ok(res, null, "Deleted");
   })
@@ -336,6 +369,7 @@ casePlanMiscRouter.get(
   asyncHandler(async (req, res) => {
     const plan = await findPlan(req.params.id);
     if (!plan) return fail(res, 404, "Not found");
+    if (!(await canAccessCase(req.auth!, plan.pCaseId))) return fail(res, 404, "Not found");
     return ok(res, planRow(plan));
   })
 );
@@ -357,20 +391,11 @@ casePlanMiscRouter.get(
     const plan = await prisma.casePlan.findFirst({
       where: { OR: [{ iprChart: name }, { zipFile: name }] },
       include: {
-        pCase: {
-          select: {
-            guid: true,
-            createdBy: true,
-            clientId: true,
-            plannerId: true,
-            qaId: true,
-            postProcessingId: true,
-          },
-        },
+        pCase: { select: { id: true, guid: true } },
       },
     });
     if (!plan) return fail(res, 404, "Not found");
-    if (!actorCanAccessCase(req.auth!, plan.pCase)) return fail(res, 404, "Not found");
+    if (!(await canAccessCase(req.auth!, plan.pCase.id))) return fail(res, 404, "Not found");
 
     if (!streamFile(res, path.join(STORAGE_DIR, plan.pCase.guid, name))) {
       return fail(res, 404, "File not found");

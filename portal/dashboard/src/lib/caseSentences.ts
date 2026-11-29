@@ -111,9 +111,9 @@ export function topLineSentence(kase: CaseDetail): string {
 
 export type HistoryBranch = 'A' | 'B'
 
-/** Viewer is client or sub_client → Branch A. */
-export function historyBranch(roleName: string | null | undefined): HistoryBranch {
-  return roleName === 'client' || roleName === 'sub_client' ? 'A' : 'B'
+/** F-19: own-scope viewers (clients / sub-clients) → Branch A, staff → Branch B. */
+export function historyBranch(isOwnScope: boolean): HistoryBranch {
+  return isOwnScope ? 'A' : 'B'
 }
 
 /** Date separator — bundle uses " : " (space-colon-space) for all rows, both branches. */

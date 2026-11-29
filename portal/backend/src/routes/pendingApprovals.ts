@@ -20,7 +20,8 @@ import { requireAuth, type AuthContext } from "../lib/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
 import { paginate, parsePage } from "../lib/paginate.js";
 import { activeMatch } from "../lib/crud.js";
-import { streamFile, actorCanAccessCase, STORAGE_DIR, saveToCaseDir as saveApprovalFile } from "./cases.js";
+import { streamFile, tmpUploadStorage, STORAGE_DIR, saveToCaseDir as saveApprovalFile } from "./cases.js";
+import { canAccessCase, caseScopeWhere } from "../lib/caseAccess.js";
 
 export const pendingApprovalsRouter = Router(); //   /api/pending_approvals + /api/pending-approvals
 export const pendingApprovalsMiscRouter = Router(); // /api  (/uploads/images)
@@ -32,8 +33,8 @@ const MAX_UPLOAD = 200 * 1024 * 1024;
 const APR_EXT = new Set([".pdf", ".jpg", ".jpeg", ".png", ".webp"]);
 
 const approvalUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_UPLOAD },
+  storage: tmpUploadStorage,
+  limits: { fileSize: MAX_UPLOAD, files: 5, fields: 60 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (APR_EXT.has(ext)) return cb(null, true);
@@ -96,11 +97,12 @@ async function findApproval(param: string) {
   return prisma.pendingApproval.findFirst({ where: m });
 }
 
-// p_case_id accepts case guid OR numeric case id.
-async function requireCase(param: string) {
+// p_case_id accepts case guid OR numeric case id. Actor-scoped (F-26).
+async function requireCase(param: string, actor: AuthContext) {
   const q = String(param ?? "").trim();
   if (!q) return null;
-  return prisma.patientCase.findFirst({ where: activeMatch(q) });
+  const kase = await prisma.patientCase.findFirst({ where: activeMatch(q) });
+  return kase && (await canAccessCase(actor, kase.id)) ? kase : null;
 }
 
 // status is the original STRING ("1" Approve / "0" Cancel) — must be present
@@ -123,8 +125,10 @@ pendingApprovalsRouter.get(
   requirePermission("pending-approvals-list"),
   asyncHandler(async (req, res) => {
     const { page, perPage, skip, take } = parsePage(req);
-    const total = await prisma.pendingApproval.count();
+    const where = { pCase: { is: { deletedAt: null, AND: [caseScopeWhere(req.auth!)] } } };
+    const total = await prisma.pendingApproval.count({ where });
     const rows = await prisma.pendingApproval.findMany({
+      where,
       orderBy: { createdAt: "desc" },
       skip,
       take,
@@ -154,7 +158,7 @@ pendingApprovalsRouter.post(
       return fail(res, 422, parsed.error.issues[0]?.message ?? "Invalid input");
     }
     const auth = req.auth as AuthContext;
-    const kase = await requireCase(parsed.data.p_case_id);
+    const kase = await requireCase(parsed.data.p_case_id, auth);
     if (!kase) return fail(res, 422, "The p_case_id field is invalid.");
 
     const f = iprChartFrom(req.files as Express.Multer.File[] | undefined);
@@ -183,6 +187,7 @@ pendingApprovalsRouter.get(
   asyncHandler(async (req, res) => {
     const row = await findApproval(req.params.id);
     if (!row) return fail(res, 404, "Not found");
+    if (!(await canAccessCase(req.auth!, row.caseId))) return fail(res, 404, "Not found");
     return ok(res, approvalRow(row));
   })
 );
@@ -205,6 +210,7 @@ pendingApprovalsRouter.post(
   asyncHandler(async (req, res) => {
     const row = await findApproval(req.params.id);
     if (!row) return fail(res, 404, "Not found");
+    if (!(await canAccessCase(req.auth!, row.caseId))) return fail(res, 404, "Not found");
 
     const parsed = updateSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -217,10 +223,12 @@ pendingApprovalsRouter.post(
     }
     if (parsed.data.status !== undefined) data.status = parsed.data.status;
     if (parsed.data.comments !== undefined) data.comments = parsed.data.comments || null;
-    if (parsed.data.p_case_id !== undefined) {
-      const kase = await requireCase(parsed.data.p_case_id);
-      if (!kase) return fail(res, 422, "The p_case_id field is invalid.");
-      data.caseId = kase.id;
+    // F-26: an approval can never be moved to another case (record is history).
+    if (parsed.data.p_case_id !== undefined && parsed.data.p_case_id !== "") {
+      const kase = await requireCase(parsed.data.p_case_id, req.auth!);
+      if (!kase || kase.id !== row.caseId) {
+        return fail(res, 422, "The p_case_id field is invalid.");
+      }
     }
 
     const f = iprChartFrom(req.files as Express.Multer.File[] | undefined);
@@ -248,6 +256,7 @@ pendingApprovalsRouter.delete(
   asyncHandler(async (req, res) => {
     const row = await findApproval(req.params.id);
     if (!row) return fail(res, 404, "Not found");
+    if (!(await canAccessCase(req.auth!, row.caseId))) return fail(res, 404, "Not found");
     await prisma.pendingApproval.delete({ where: { id: row.id } });
     return ok(res, null, "Deleted");
   })
@@ -267,20 +276,11 @@ pendingApprovalsMiscRouter.get(
     const row = await prisma.pendingApproval.findFirst({
       where: { iprChart: name },
       include: {
-        pCase: {
-          select: {
-            guid: true,
-            createdBy: true,
-            clientId: true,
-            plannerId: true,
-            qaId: true,
-            postProcessingId: true,
-          },
-        },
+        pCase: { select: { id: true, guid: true } },
       },
     });
     if (!row) return fail(res, 404, "Not found");
-    if (!actorCanAccessCase(req.auth!, row.pCase)) return fail(res, 404, "Not found");
+    if (!(await canAccessCase(req.auth!, row.pCase.id))) return fail(res, 404, "Not found");
 
     if (!streamFile(res, path.join(STORAGE_DIR, row.pCase.guid, name))) {
       return fail(res, 404, "File not found");

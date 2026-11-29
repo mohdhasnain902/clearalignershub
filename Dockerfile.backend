@@ -51,8 +51,9 @@ COPY portal/backend/package.json ./package.json
 COPY portal/backend/docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x docker-entrypoint.sh
 
-# Create storage directory for file uploads
-RUN mkdir -p storage
+# F-23: uploads + Prisma's generated client write at runtime, so the unprivileged
+# `node` user must own the app tree; the service does not run as root.
+RUN mkdir -p storage && chown -R node:node /app/backend
 
 # Expose backend port (default 4000)
 EXPOSE 4000
@@ -62,4 +63,5 @@ HEALTHCHECK --interval=15s --timeout=5s --retries=5 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:${PORT:-4000}/api/health || exit 1
 
 # Entry point: run migrations, seed, then start server
+USER node
 ENTRYPOINT ["./docker-entrypoint.sh"]

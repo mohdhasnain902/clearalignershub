@@ -28,6 +28,15 @@ import { activeMatch, iso, assertUnique } from "../lib/crud.js";
 import { userJson, computeUserCounts } from "../lib/userJson.js";
 import { userFilters } from "../lib/filters.js";
 import { roleJson } from "./roles.js";
+import { effectivePermissions } from "../lib/effectivePermissions.js";
+import {
+  checkRoleAssignment,
+  currentRoleIds,
+  isSuperAdmin,
+  isSuperAdminUser,
+  otherActiveSuperAdmins,
+  sameIdSet,
+} from "../lib/rbacGuards.js";
 
 export const usersRouter = Router();
 const gate = (action: string) => [requireAuth, requirePermission(`users-${action}`)];
@@ -36,22 +45,17 @@ const gate = (action: string) => [requireAuth, requirePermission(`users-${action
 const roleBrief = (r: any) => ({ id: r.id, guid: r.guid, name: r.name, guard_name: r.guardName });
 const teamBrief = (t: any) => ({ id: t.id, guid: t.guid, name: t.name, logo: t.logo, status: t.status });
 
-// Prisma include powering the reduced row: role perms union + direct grants +
-// team links.
+// Prisma include powering the reduced row: role permissions + team links.
+// Direct UserPermission rows are intentionally NOT loaded — they grant nothing.
 const rowInclude = {
   roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
-  permissions: { include: { permission: true } }, // direct UserPermission rows
   teams: { include: { team: true } },
 } as const;
 
-// Effective permission slugs = role-union ∪ direct grants (original userJson
-// semantics: role template pre-fills the form, checked boxes persist as
-// direct attach()s; gates must see both layers).
-function permSlugsOf(u: { roles: any[]; permissions: any[] }): string[] {
-  const set = new Set<string>();
-  for (const ur of u.roles) for (const rp of ur.role.permissions) set.add(rp.permission.name);
-  for (const up of u.permissions) set.add(up.permission.name);
-  return [...set];
+// Effective permissions are exactly the (live) role permissions — the shared
+// helper requireAuth uses, so display and enforcement cannot drift (F-02).
+function permSlugsOf(u: { roles: any[] }): string[] {
+  return effectivePermissions(u.roles).permSlugs;
 }
 
 // Reduced §5.3 list row — exact key set from the capture.
@@ -148,11 +152,12 @@ const baseFields = {
   monthly_target_cases: z.number().int().min(0).optional(),
   extra_cases: z.number().int().min(0).optional(),
   is_8_hours_enabled: z.number().int().min(0).max(1).optional(),
-  // M2M link sets (role ids / team ids / permission slugs) — replace-on-update
-  // when present. Original sends permissions[] as slug strings on store/update.
+  // M2M link sets (role ids / team ids) — replace-on-update when present.
+  // `permissions` (per-user direct grants) is gone on purpose: a user has
+  // exactly their roles' permissions (F-02). Unknown keys are stripped by zod,
+  // so an old client sending the key is ignored rather than failing.
   roles: z.array(z.number().int().positive()).optional(),
   teams: z.array(z.number().int().positive()).optional(),
-  permissions: z.array(z.string().trim().min(1)).optional(),
 };
 const storeSchema = z.object({
   ...baseFields,
@@ -162,29 +167,9 @@ const updateSchema = z.object(baseFields).partial().extend({
   password: z.string().min(8, "The password must be at least 8 characters.").optional(),
 });
 
-// Apply the M2M link sets (create-only; caller passes full target sets).
-// Resolve permission slugs → ids BEFORE any user write, so an unknown slug
-// 422s without leaving an orphan user behind (matches the unique-check
-// ordering above). Returns { ids } on success, { error } on unknown slugs,
-// {} when the key was absent (caller decides leave-vs-clear).
-async function resolvePermIds(slugs?: string[]): Promise<{ ids?: number[]; error?: string }> {
-  if (!slugs) return {};
-  const unique = [...new Set(slugs)];
-  const found = await prisma.permission.findMany({
-    where: { name: { in: unique }, deletedAt: null },
-    select: { id: true, name: true },
-  });
-  const known = new Set(found.map((p) => p.name));
-  const unknown = unique.filter((s) => !known.has(s));
-  if (unknown.length) return { error: `Unknown permission: ${unknown.join(", ")}` };
-  return { ids: found.map((p) => p.id) };
-}
-
 // Apply the M2M link sets. Role/team arrays: create passes full target sets;
 // update passes each only when its key was sent (undefined = leave).
-// permIds: number[] = replace wholesale (absent-on-create default [], absent
-// on update = untouched).
-async function syncLinks(userId: number, roleIds?: number[], teamIds?: number[], permIds?: number[]) {
+async function syncLinks(userId: number, roleIds?: number[], teamIds?: number[]) {
   if (roleIds) {
     await prisma.userRole.deleteMany({ where: { userId } });
     if (roleIds.length)
@@ -194,13 +179,6 @@ async function syncLinks(userId: number, roleIds?: number[], teamIds?: number[],
     await prisma.userTeam.deleteMany({ where: { userId } });
     if (teamIds.length)
       await prisma.userTeam.createMany({ data: teamIds.map((teamId) => ({ userId, teamId })) });
-  }
-  if (permIds) {
-    await prisma.userPermission.deleteMany({ where: { userId } });
-    if (permIds.length)
-      await prisma.userPermission.createMany({
-        data: permIds.map((permissionId) => ({ userId, permissionId })),
-      });
   }
 }
 
@@ -233,12 +211,16 @@ usersRouter.post(
     const dupeEmail = await assertUnique(prisma.user, "email", b.email, "The email has already been taken.");
     if (dupeEmail) return fail(res, 422, dupeEmail);
 
+    const { roles, teams } = b;
+
+    // F-04: nobody but a super_admin may mint a super_admin.
+    if (roles && roles.length) {
+      const roleErr = await checkRoleAssignment(req.auth!, roles);
+      if (roleErr) return fail(res, roleErr.status, roleErr.message);
+    }
+
     // Map snake_case body → Prisma columns explicitly (never spread raw body:
     // Prisma rejects unknown args like first_name).
-    const { roles, teams, permissions } = b;
-    // Resolve permission slugs BEFORE the user write (unknown slug → 422, no orphan row).
-    const perm = await resolvePermIds(permissions);
-    if (perm.error) return fail(res, 422, perm.error);
     const user = await prisma.user.create({
       data: {
         username: b.username,
@@ -254,16 +236,21 @@ usersRouter.post(
         type: b.type ?? null,
         clientId: b.client_id ?? null,
         subClientId: b.sub_client_id ?? null,
-        ...(b.status !== undefined ? { status: b.status } : {}),
-        ...(b.is_active !== undefined ? { is_active: b.is_active } : {}),
+        // F-08: the form sends `status`, auth checks `is_active`. Keep them in
+        // lockstep so "Inactive" actually blocks login.
+        ...(b.status !== undefined || b.is_active !== undefined
+          ? {
+              status: (b.is_active ?? b.status) as number,
+              is_active: (b.is_active ?? b.status) as number,
+            }
+          : {}),
         ...(b.is_account_owner !== undefined ? { is_account_owner: b.is_account_owner } : {}),
         ...(b.monthly_target_cases !== undefined ? { monthlyTargetCases: b.monthly_target_cases } : {}),
         ...(b.extra_cases !== undefined ? { extraCases: b.extra_cases } : {}),
         ...(b.is_8_hours_enabled !== undefined ? { is8HoursEnabled: b.is_8_hours_enabled } : {}),
       },
     });
-    // Absent permissions key on create = start with no direct grants (roles still apply).
-    await syncLinks(user.id, roles ?? [], teams ?? [], perm.ids ?? []);
+    await syncLinks(user.id, roles ?? [], teams ?? []);
     return ok(res, await fullUserJson(user.id), "Created");
   })
 );
@@ -283,9 +270,6 @@ usersRouter.get(
         role_name: user.roles[0]?.role.name ?? null,
         roles: user.roles.map((ur) => roleJson(ur.role)),
         permissions: permSlugsOf(user),
-        // Direct layer only (UserPermission rows) — form prefill source; the
-        // merged `permissions` above stays the RBAC payload (role ∪ direct).
-        direct_permissions: user.permissions.map((p) => p.permission.name),
         teams: user.teams.map((l) => teamBrief(l.team)),
       },
       "OK"
@@ -303,6 +287,30 @@ usersRouter.post(
     const existing = await prisma.user.findFirst({ where: activeMatch(req.params.id!) });
     if (!existing) return fail(res, 404, "Not found");
     const b = parsed.data;
+    const actor = req.auth!;
+
+    // F-04: super_admin accounts are off-limits to non-super actors, and the
+    // platform must never lose its last active super_admin.
+    const targetIsSuper = await isSuperAdminUser(existing.id);
+    if (targetIsSuper && !isSuperAdmin(actor)) {
+      return fail(res, 403, "Only a super_admin can modify a super_admin account.");
+    }
+    if (b.roles) {
+      const current = await currentRoleIds(existing.id);
+      if (existing.id === actor.userId && !sameIdSet(current, b.roles)) {
+        return fail(res, 422, "You cannot change your own roles.");
+      }
+      const roleErr = await checkRoleAssignment(actor, b.roles);
+      if (roleErr) return fail(res, roleErr.status, roleErr.message);
+    }
+    if (targetIsSuper) {
+      const superRole = await prisma.role.findUnique({ where: { name: "super_admin" } });
+      const losesSuper = b.roles !== undefined && superRole !== null && !b.roles.includes(superRole.id);
+      const deactivates = b.is_active === 0 || b.status === 0;
+      if ((losesSuper || deactivates) && (await otherActiveSuperAdmins(existing.id)) === 0) {
+        return fail(res, 422, "At least one active super_admin must remain.");
+      }
+    }
 
     if (b.username && b.username !== existing.username) {
       const m = await assertUnique(prisma.user, "username", b.username, "The username has already been taken.", existing.id);
@@ -313,10 +321,7 @@ usersRouter.post(
       if (m) return fail(res, 422, m);
     }
 
-    const { password, roles, teams, permissions, ...fields } = b;
-    // Resolve slugs pre-write so a 422 leaves the existing links untouched.
-    const perm = await resolvePermIds(permissions);
-    if (perm.error) return fail(res, 422, perm.error);
+    const { password, roles, teams, ...fields } = b;
     await prisma.user.update({
       where: { id: existing.id },
       data: {
@@ -337,8 +342,13 @@ usersRouter.post(
         ...(fields.country_name !== undefined ? { countryName: fields.country_name } : {}),
         ...(fields.clinic_name !== undefined ? { clinicName: fields.clinic_name } : {}),
         ...(fields.type !== undefined ? { type: fields.type } : {}),
-        ...(fields.status !== undefined ? { status: fields.status } : {}),
-        ...(fields.is_active !== undefined ? { is_active: fields.is_active } : {}),
+        // F-08: keep status/is_active in lockstep (see store).
+        ...(fields.status !== undefined || fields.is_active !== undefined
+          ? {
+              status: (fields.is_active ?? fields.status) as number,
+              is_active: (fields.is_active ?? fields.status) as number,
+            }
+          : {}),
         ...(fields.client_id !== undefined ? { clientId: fields.client_id } : {}),
         ...(fields.sub_client_id !== undefined ? { subClientId: fields.sub_client_id } : {}),
         ...(fields.is_account_owner !== undefined ? { is_account_owner: fields.is_account_owner } : {}),
@@ -346,10 +356,15 @@ usersRouter.post(
         ...(fields.extra_cases !== undefined ? { extraCases: fields.extra_cases } : {}),
         ...(fields.is_8_hours_enabled !== undefined ? { is8HoursEnabled: fields.is_8_hours_enabled } : {}),
         ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}),
+        // F-20: revoke the target's existing sessions on password change or
+        // deactivation; the actor's own token survives only if untouched.
+        ...(password || fields.status === 0 || fields.is_active === 0
+          ? { tokenVersion: { increment: 1 } }
+          : {}),
       },
     });
-    // undefined link keys leave that set untouched; perm.ids undefined = leave direct grants.
-    await syncLinks(existing.id, roles, teams, perm.ids);
+    // undefined link keys leave that set untouched.
+    await syncLinks(existing.id, roles, teams);
     return ok(res, await fullUserJson(existing.id), "Updated");
   })
 );
@@ -364,9 +379,15 @@ usersRouter.delete(
     if (req.auth?.userId === existing.id) {
       return fail(res, 422, "You cannot delete your own account.");
     }
+    if (await isSuperAdminUser(existing.id)) {
+      if (!isSuperAdmin(req.auth!)) return fail(res, 403, "Only a super_admin can delete a super_admin.");
+      if ((await otherActiveSuperAdmins(existing.id)) === 0) {
+        return fail(res, 422, "At least one active super_admin must remain.");
+      }
+    }
     const row = await prisma.user.update({
       where: { id: existing.id },
-      data: { deletedAt: new Date(), is_active: 0 },
+      data: { deletedAt: new Date(), is_active: 0, tokenVersion: { increment: 1 } },
     });
     return ok(res, userJson(row), "Deleted");
   })

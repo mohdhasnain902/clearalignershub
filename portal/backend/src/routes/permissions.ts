@@ -28,8 +28,12 @@ export const permissionsRouter = crudRouter({
   map: permissionJson,
   storeSchema: body,
   updateSchema: body.partial(),
-  toPrisma: (b) => ({ name: b.name, guardName: b.guard_name ?? "web" }),
+  toPrisma: (b) => ({ name: b.name, guardName: b.guard_name ?? "api" }),
   uniqueField: { field: "name", message: "The name has already been taken." },
+  // Q5: permission slugs are enforced by application code (requirePermission
+  // calls / seed matrix). Creating or deleting them at runtime can only
+  // produce meaningless rows or dangling grants, so writes are refused.
+  readOnly: "Permissions are defined by the application code and cannot be created, edited or deleted.",
   // §10 sortable headers — same whitelist shape as roles (2026-10-19).
   sortFields: {
     id: "id",

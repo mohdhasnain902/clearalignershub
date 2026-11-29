@@ -20,6 +20,7 @@ export const roleJson = (r: any) => ({
   guid: r.guid,
   name: r.name,
   guard_name: r.guardName,
+  case_scope: r.caseScope,
   created_at: iso(r.createdAt),
   updated_at: iso(r.updatedAt),
   deleted_at: iso(r.deletedAt),
@@ -29,6 +30,8 @@ const body = z.object({
   name: z.string().trim().min(1, "The name field is required."),
   // guard_name always "web" in the original (single guard) — accepted, defaulted.
   guard_name: z.string().trim().min(1).optional(),
+  // F-05/F-06: how much of the case table this role may see.
+  case_scope: z.enum(["all", "own", "stage"]).optional(),
 });
 
 export const rolesRouter = crudRouter({
@@ -38,7 +41,13 @@ export const rolesRouter = crudRouter({
   map: roleJson,
   storeSchema: body,
   updateSchema: body.partial(),
-  toPrisma: (b) => ({ name: b.name, guardName: b.guard_name ?? "web" }),
+  // F-21: the schema default and the seed both use "api"; defaulting to
+  // "web" here made UI-created roles inconsistent with seeded ones.
+  toPrisma: (b) => ({
+    name: b.name,
+    guardName: b.guard_name ?? "api",
+    ...(b.case_scope ? { caseScope: b.case_scope } : {}),
+  }),
   uniqueField: { field: "name", message: "The name has already been taken." },
   // §10 sortable headers — whitelisted snake_case query key → Prisma column
   // (full-scope extension 2026-10-19; crud.ts default was id-only).
@@ -52,6 +61,19 @@ export const rolesRouter = crudRouter({
   // Recon quirk: /roles list response carries an extra top-level `role` string
   // (Laravel passed the actor's primary role to the view). Missing slugs → "".
   topLevel: (req) => ({ role: req.auth?.roleNames[0] ?? "" }),
+  // F-03/F-04: deleting a role leaves every member holding its permission set
+  // (UserRole rows survive the soft delete), and super_admin must stay intact.
+  beforeDelete: async (role) => {
+    if (role.name === "super_admin") return "The super_admin role cannot be deleted.";
+    const n = await prisma.userRole.count({
+      where: { roleId: role.id, user: { deletedAt: null } },
+    });
+    return n > 0 ? `This role is assigned to ${n} user(s). Reassign them first.` : null;
+  },
+  beforeUpdate: async (role, body) =>
+    role.name === "super_admin" && body.name && body.name !== "super_admin"
+      ? "The super_admin role cannot be renamed."
+      : null,
 });
 
 // ---------------------------------------------------------------------------
@@ -101,10 +123,23 @@ rolesExtrasRouter.put(
     }
     const role = await prisma.role.findFirst({ where: { id, deletedAt: null } });
     if (!role) return fail(res, 404, "Not found");
+    // F-04: super_admin always holds every permission (seed binds "*");
+    // re-editing it can only lock the platform out of its own admin screens.
+    if (role.name === "super_admin") {
+      return fail(res, 422, "The super_admin role always holds every permission and cannot be edited.");
+    }
     const ids = [...new Set(parsed.data.permission_ids)];
     if (ids.length > 0) {
       const count = await prisma.permission.count({ where: { id: { in: ids }, deletedAt: null } });
       if (count !== ids.length) return fail(res, 422, "One or more permission ids do not exist.");
+    }
+    // F-04: a role editor cannot grant beyond their own permissions
+    // (super_admin exempt — it holds everything by definition).
+    if (!req.auth!.roleNames.includes("super_admin") && ids.length > 0) {
+      const wanted = await prisma.permission.findMany({ where: { id: { in: ids } }, select: { name: true } });
+      const own = new Set(req.auth!.permSlugs);
+      const over = wanted.map((p) => p.name).filter((n) => !own.has(n));
+      if (over.length) return fail(res, 403, `You cannot grant permissions you do not hold: ${over.join(", ")}`);
     }
     await prisma.$transaction([
       prisma.rolePermission.deleteMany({ where: { roleId: role.id } }),

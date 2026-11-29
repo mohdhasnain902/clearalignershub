@@ -324,7 +324,7 @@ test("case_plans upload (multipart + ipr_chart_files[0]) → plan with ipr_chart
   assert.equal(new TextDecoder().decode(buf), "%PDF-1.4 q4b-chart");
 });
 
-test("uploads/pdf: no token → 401; unrelated client → 404; internal staff → 200", async () => {
+test("uploads/pdf: no token → 401; unrelated client → 404; out-of-stage staff → 404; super_admin → 200", async () => {
   const plan = await prisma.casePlan.findFirst({ where: { pCaseId: caseId, iprChart: { not: null } } });
   assert.ok(plan?.iprChart);
   const noTok = await call(null, `/api/uploads/pdf/${plan.iprChart}`);
@@ -333,9 +333,12 @@ test("uploads/pdf: no token → 401; unrelated client → 404; internal staff �
   const outOfScope = await call(clientToken, `/api/uploads/pdf/${plan.iprChart}`);
   assert.equal(outOfScope.status, 404);
   assert.equal((await j(outOfScope)).message, "Not found");
-  // internal staff (treatment_planner, D-4B-2) → allowed
+  // F-05: a stage-scoped role only reaches cases in its stages (the plan's own
+  // case is in production here), so the planner gets 404; super_admin sees all.
   const staff = await call(plannerToken, `/api/uploads/pdf/${plan.iprChart}`);
-  assert.equal(staff.status, 200);
+  assert.equal(staff.status, 404);
+  const admin = await call(adminToken, `/api/uploads/pdf/${plan.iprChart}`);
+  assert.equal(admin.status, 200);
 });
 
 test("case_plans upload: bad extension → 422 file-filter message", async () => {
@@ -415,8 +418,10 @@ test("403: treatment_planner cannot store notifications (role gate D-4B-1)", asy
   assert.equal((await j(r)).message, "This action is unauthorized.");
 });
 
-test("notifications store (case_submission) → §5.10 snake_case row", async () => {
-  const r = await call(submitToken, "/api/notifications/store", {
+test("notifications store (super_admin) → §5.10 snake_case row", async () => {
+  // F-06: sending is gated by `notifications-store`; only super_admin holds it
+  // by default, so case_submission must be granted it in the Roles screen.
+  const r = await call(adminToken, "/api/notifications/store", {
     method: "POST",
     body: JSON.stringify({ title: "q4b notif", body: "hello", url_action: "/cases/1", user_id: adminId }),
   });
@@ -441,11 +446,11 @@ test("notifications store (case_submission) → §5.10 snake_case row", async ()
   }
   assert.equal(b.data.user_id, adminId);
   assert.equal(b.data.is_read, 0);
-  assert.equal(b.data.created_by, submitId);
+  assert.equal(b.data.created_by, adminId);
 });
 
 test("notifications store: invalid recipient → 422 (no orphan rows)", async () => {
-  const r = await call(submitToken, "/api/notifications/store", {
+  const r = await call(adminToken, "/api/notifications/store", {
     method: "POST",
     body: JSON.stringify({ title: "x", user_id: 99999999 }),
   });

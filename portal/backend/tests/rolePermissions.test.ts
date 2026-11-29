@@ -78,6 +78,7 @@ async function wipeFixtures() {
   });
   caseIds = [];
   if (ids.length) {
+    await prisma.notification.deleteMany({ where: { userId: { in: ids } } });
     await prisma.userRole.deleteMany({ where: { userId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   }
@@ -154,23 +155,23 @@ test.after(async () => {
   await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
 });
 
-// ---- pure: statusesVisibleTo ----------------------------------------------
-test("statusesVisibleTo: super_admin / client / sub_client → null (no filter)", () => {
-  assert.equal(statusesVisibleTo(["super_admin"], []), null);
-  assert.equal(statusesVisibleTo(["client"], []), null);
-  assert.equal(statusesVisibleTo(["sub_client"], ["ready-for-qa"]), null);
-  assert.equal(statusesVisibleTo(["client", "quality_check"], []), null); // client branch wins
-});
-
+// ---- pure: statusesVisibleTo (permission-only since F-06) -------------------
 test("statusesVisibleTo: no mapped perms → []; archive NOT added", () => {
-  assert.deepEqual(statusesVisibleTo(["case_submission"], []), []);
-  assert.deepEqual(statusesVisibleTo(["case_submission"], ["patient-cases-list"]), []); // unmapped slug
+  assert.deepEqual(statusesVisibleTo([]), []);
+  assert.deepEqual(statusesVisibleTo(["patient-cases-list"]), []); // unmapped slug
 });
 
 test("statusesVisibleTo: ready-for-qa-only → [1,2,5,6]+18+19; union is a union", () => {
-  assert.deepEqual(statusesVisibleTo(["quality_check"], ["ready-for-qa"]), [1, 2, 5, 6, 18, 19]);
+  assert.deepEqual(statusesVisibleTo(["ready-for-qa"]), [1, 2, 5, 6, 18, 19]);
   // update-case-info adds 4 (no dupes, archive still appended once)
-  assert.deepEqual(statusesVisibleTo(["x"], ["ready-for-qa", "update-case-info"]), [1, 2, 4, 5, 6, 18, 19]);
+  assert.deepEqual(statusesVisibleTo(["ready-for-qa", "update-case-info"]), [1, 2, 4, 5, 6, 18, 19]);
+});
+
+test("statusesVisibleTo: role names are irrelevant — only permissions count", () => {
+  // A custom role whose name looks internal gets nothing without permissions.
+  assert.deepEqual(statusesVisibleTo([]), []);
+  // New workflow permissions map the statuses they act on.
+  assert.deepEqual(statusesVisibleTo(["case-approve-plan"]), [7, 15, 18, 19]);
 });
 
 test("STATUS_PERM_SCOPE: every mapped slug has statuses inside the enum + no 17", () => {

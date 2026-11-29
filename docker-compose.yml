@@ -12,8 +12,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-clearalignershub}
       POSTGRES_USER: ${POSTGRES_USER:-clearalignershub}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-clearalignershub_pass}
+    # F-23: bind to loopback — the DB should not be reachable from the LAN.
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -45,8 +46,10 @@ services:
       - PORT=${BACKEND_PORT:-4000}
     env_file:
       - .env
+    # F-23: WORKDIR is /app/backend and uploads resolve to path.resolve("storage"),
+    # so the old /app/storage mount left every uploaded file outside the volume.
     volumes:
-      - ./storage:/app/storage
+      - ./portal/backend/storage:/app/backend/storage
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:${BACKEND_PORT:-4000}/api/health"]
       interval: 15s

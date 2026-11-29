@@ -158,7 +158,7 @@ test("get_user_from_token garbage token → 401", async () => {
   assert.equal(r.status, 401);
 });
 
-test("bootstrap returns user + roles + 80 permissions + counts", async () => {
+test("bootstrap returns user + roles + 84 permissions + counts", async () => {
   const { body } = await login(USER.email, USER.password);
   const r = await authed(body.data.token, "/api/user/get_user_from_token");
   assert.equal(r.status, 200);
@@ -169,12 +169,12 @@ test("bootstrap returns user + roles + 80 permissions + counts", async () => {
   assert.equal(u.is_active, 1);
   assert.ok(Array.isArray(u.roles) && u.roles.includes("super_admin"));
   assert.equal(u.role_name, "super_admin"); // Story 1 (G5): primary role on bootstrap
-  assert.equal(u.permissions.length, 80);
+  assert.equal(u.permissions.length, 84); // 80 + F-06 workflow gates
   // count fields present (§5.3). User-scoped counts → 0 (fresh fixture user);
   // cases_count / cases_N_count are GLOBAL (userJson.ts — dashboard tile math),
   // so assert parity against the live DB instead of a hard 0: the dev DB
   // carries the S5 seed fixtures (seed-cases-s5.ts, S5-001..012) since 2026-10-15.
-  const totalCases = await prisma.patientCase.count();
+  const totalCases = await prisma.patientCase.count({ where: { deletedAt: null } });
   const totalStatus1 = await prisma.patientCase.count({ where: { status: 1 } });
   assert.equal(u.created_user_cases_count, 0);
   assert.equal(u.cases_count, totalCases);
@@ -304,4 +304,46 @@ test("rate limiter reset clears the block", async () => {
   resetLoginRateLimiter();
   const { status } = await login(RL_USER.email, RL_USER.password);
   assert.equal(status, 200);
+});
+
+// ---- F-20: token revocation ----------------------------------------------
+test("F-20: password change revokes every previously issued token", async () => {
+  const first = await login(USER.email, "Rotated-Pass-88");
+  const second = await login(USER.email, "Rotated-Pass-88");
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+
+  const change = await authed(first.body.data.token, "/api/password/update", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      current_password: "Rotated-Pass-88",
+      password: "Revoked-Pass-99",
+      password_confirmation: "Revoked-Pass-99",
+    }),
+  });
+  assert.equal(change.status, 200);
+
+  // Both the token that made the change and the other live session are dead.
+  for (const token of [first.body.data.token, second.body.data.token]) {
+    const r = await authed(token, "/api/user/get_user_from_token");
+    assert.equal(r.status, 401, "pre-change token must be rejected");
+  }
+
+  const neu = await login(USER.email, "Revoked-Pass-99");
+  assert.equal(neu.status, 200);
+  const fresh = await authed(neu.body.data.token, "/api/user/get_user_from_token");
+  assert.equal(fresh.status, 200);
+
+  // Restore the password the later cases expect; re-running stays idempotent.
+  const restore = await authed(neu.body.data.token, "/api/password/update", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      current_password: "Revoked-Pass-99",
+      password: "Rotated-Pass-88",
+      password_confirmation: "Rotated-Pass-88",
+    }),
+  });
+  assert.equal(restore.status, 200);
 });

@@ -70,14 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.assign('/login')
   }, [])
 
-  // Seed '*' (super_admin wildcard syntax in the permission seed) = allow all.
-  const has = useCallback(
-    (slug: string) => {
-      const perms = user?.permissions ?? []
-      return perms.includes('*') || perms.includes(slug)
-    },
-    [user],
-  )
+  // F-18: exact slug match only. The old '*' wildcard let a permission named
+  // '*' (creatable via the API) unlock the whole UI.
+  const has = useCallback((slug: string) => (user?.permissions ?? []).includes(slug), [user])
 
   const value = useMemo<AuthContextType>(
     () => ({

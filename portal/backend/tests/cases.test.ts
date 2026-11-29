@@ -104,6 +104,8 @@ async function wipeFixtures() {
     fs.rmSync(path.join(storage, g), { recursive: true, force: true });
   }
   if (ids.length) {
+    // Status changes now write notifications (F-28) → drop them before users.
+    await prisma.notification.deleteMany({ where: { userId: { in: ids } } });
     await prisma.userRole.deleteMany({ where: { userId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   }
@@ -643,10 +645,10 @@ test("assign_to: invalid planner / missing target / success sets status 2 + hist
   assert.equal(badUser.status, 422);
   assert.equal((await j(badUser)).message, "The selected assign to is invalid.");
 
-  // assign to a non-planner (admin has no treatment_planner role)
+  // assign to a user without the planner capability set (a client)
   const notPlanner = await call(adminToken, "/api/patient_cases/case_assign_to", {
     method: "POST",
-    body: JSON.stringify({ p_case_id: c.guid, assign_to: 1 }),
+    body: JSON.stringify({ p_case_id: c.guid, assign_to: clientIdA }),
   });
   assert.equal(notPlanner.status, 422);
 

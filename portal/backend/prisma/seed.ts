@@ -1,5 +1,11 @@
 // ClearAlignersHub — RBAC seed (Phase 1, docs/DATA-MODEL.md §2/§3/§4/§7)
 // Idempotent: upserts 80 permissions + 7 roles + role→permission bindings.
+//
+// F-07: this seed runs on EVERY container boot. It must therefore never
+// overwrite what a super_admin configured in the Roles screen. Bindings are
+// only written for a brand-new role — or when SEED_RESET_RBAC=1 is set
+// explicitly (dev reset). super_admin additionally receives any permissions
+// added by a later release.
 // Users/teams/cases seeding happens in Phase 7 (demo seed) — not here.
 // Slug quirks preserved verbatim from original: teams-assings-to-users, usama,
 // case-plan-update (singular, separate from case-plans-*).
@@ -97,6 +103,12 @@ const PERMISSIONS = [
   "case-plan-upload",
   // stray (1) — exists, gates nothing (deviation D6)
   "usama",
+  // F-06: explicit gates replacing the super_admin role-name checks
+  // (15 / 16 / 19) plus the notification composer.
+  "case-approve-plan",
+  "case-direct-print-ready",
+  "case-cancel",
+  "notifications-store",
 ] as const;
 
 type PermSlug = (typeof PERMISSIONS)[number];
@@ -193,6 +205,10 @@ const ROLE_BINDINGS: Record<string, PermSlug[] | "*"> = {
   ],
 };
 
+// F-05/F-06: case visibility per role (Role.caseScope). Custom roles default
+// to "stage"; super_admin sets it per role in the Roles screen.
+const CASE_SCOPE: Record<string, string> = { super_admin: "all", client: "own", sub_client: "own" };
+
 // --- Expected binding counts (asserted after seed — parity check) -----------
 const EXPECTED_ROLE_PERM_COUNTS: Record<string, number> = {
   super_admin: PERMISSIONS.length, // all
@@ -205,7 +221,7 @@ const EXPECTED_ROLE_PERM_COUNTS: Record<string, number> = {
 };
 
 async function main(): Promise<void> {
-  console.log("Seeding permissions (80)…");
+  console.log(`Seeding permissions (${PERMISSIONS.length})…`);
   for (const name of PERMISSIONS) {
     await prisma.permission.upsert({
       where: { name },
@@ -215,8 +231,9 @@ async function main(): Promise<void> {
   }
 
   const permCount = await prisma.permission.count();
-  if (permCount !== 80) {
-    throw new Error(`Permission count mismatch: expected 80, got ${permCount}`);
+  // Count custom permissions too — an admin may add rows directly in SQL.
+  if (permCount < PERMISSIONS.length) {
+    throw new Error(`Permission count mismatch: expected >= ${PERMISSIONS.length}, got ${permCount}`);
   }
 
   console.log("Seeding roles (7) + bindings…");
@@ -224,11 +241,16 @@ async function main(): Promise<void> {
   const permByName = new Map(allPerms.map((p) => [p.name, p.id]));
 
   for (const [roleName, slugs] of Object.entries(ROLE_BINDINGS)) {
-    const role = await prisma.role.upsert({
-      where: { name: roleName },
-      update: {},
-      create: { name: roleName, guardName: "api" }, // live guard is "api" (recon 2026-10-21)
-    });
+    const existing = await prisma.role.findUnique({ where: { name: roleName } });
+    const role =
+      existing ??
+      (await prisma.role.create({
+        data: {
+          name: roleName,
+          guardName: "api", // live guard is "api" (recon 2026-10-21)
+          caseScope: CASE_SCOPE[roleName] ?? "stage",
+        },
+      }));
 
     const ids =
       slugs === "*"
@@ -239,28 +261,44 @@ async function main(): Promise<void> {
             return id;
           });
 
-    // Rebind idempotently (delete + recreate in a transaction)
-    await prisma.$transaction([
-      prisma.rolePermission.deleteMany({ where: { roleId: role.id } }),
-      prisma.rolePermission.createMany({
+    // MIGRATION SAFETY: bind only for a new role, or when a reset is explicit.
+    const reset = !existing || process.env.SEED_RESET_RBAC === "1";
+
+    if (reset) {
+      await prisma.$transaction([
+        prisma.rolePermission.deleteMany({ where: { roleId: role.id } }),
+        prisma.rolePermission.createMany({
+          data: ids.map((permissionId) => ({ roleId: role.id, permissionId })),
+        }),
+      ]);
+      const bound = await prisma.rolePermission.count({ where: { roleId: role.id } });
+      const expected = EXPECTED_ROLE_PERM_COUNTS[roleName];
+      if (bound !== expected) {
+        throw new Error(`Role ${roleName}: expected ${expected} perms, got ${bound}`);
+      }
+      console.log(`  ${roleName}: ${bound} permissions (bound)`);
+    } else if (slugs === "*") {
+      // super_admin always holds every permission, including new releases.
+      await prisma.rolePermission.createMany({
         data: ids.map((permissionId) => ({ roleId: role.id, permissionId })),
-      }),
-    ]);
-
-    const bound = await prisma.rolePermission.count({ where: { roleId: role.id } });
-    const expected = EXPECTED_ROLE_PERM_COUNTS[roleName];
-    if (bound !== expected) {
-      throw new Error(`Role ${roleName}: expected ${expected} perms, got ${bound}`);
+        skipDuplicates: true,
+      });
+      console.log(`  ${roleName}: all permissions ensured`);
+    } else {
+      console.log(`  ${roleName}: left unchanged (admin-managed)`);
     }
-    console.log(`  ${roleName}: ${bound} permissions`);
   }
 
+  // F-07: must be >= 7, not === 7. seed-demo adds 8 "Demo …" padding roles
+  // (total 15); ===7 made EVERY reseed after demo fail with
+  // "Role count mismatch: expected 7, got 15". Core-7 correctness is already
+  // pinned above by EXPECTED_ROLE_PERM_COUNTS per-role binding checks.
   const roleCount = await prisma.role.count();
-  if (roleCount !== 7) {
-    throw new Error(`Role count mismatch: expected 7, got ${roleCount}`);
+  if (roleCount < 7) {
+    throw new Error(`Role count mismatch: expected >= 7, got ${roleCount}`);
   }
 
-  console.log("RBAC seed complete: 80 permissions, 7 roles, bindings verified.");
+  console.log(`RBAC seed complete: ${PERMISSIONS.length} permissions, 7 roles, bindings verified.`);
 }
 
 main()

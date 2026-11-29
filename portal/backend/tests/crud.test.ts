@@ -70,6 +70,13 @@ async function wipeFixtures() {
     await prisma.userPermission.deleteMany({ where: { userId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   }
+  // Roles are RESTRICTed by their pivot rows — clear both before deleting.
+  const roles = await prisma.role.findMany({ where: { name: { startsWith: P4 } }, select: { id: true } });
+  const roleIds = roles.map((r) => r.id);
+  if (roleIds.length) {
+    await prisma.rolePermission.deleteMany({ where: { roleId: { in: roleIds } } });
+    await prisma.userRole.deleteMany({ where: { roleId: { in: roleIds } } });
+  }
   await prisma.role.deleteMany({ where: { name: { startsWith: P4 } } });
   await prisma.team.deleteMany({ where: { name: { startsWith: P4 } } });
 }
@@ -308,7 +315,7 @@ test("generic list: sort_by=id&order=desc honored; unknown key → id asc (no 50
 test("permissions: list rows carry created_at/updated_at (§5.4)", async () => {
   const b = await j(await call(adminToken, "/api/permissions?per_page=100"));
   assert.equal(b.status, 200);
-  assert.equal(b.data.total, 80, "seeded permission count");
+  assert.equal(b.data.total, 84, "seeded permission count (80 + F-06 gates)");
   const row = b.data.data[0];
   for (const k of ["id", "guid", "name", "guard_name", "created_at", "updated_at", "deleted_at"]) {
     assert.ok(k in row, `permission row missing ${k}`);
@@ -368,6 +375,13 @@ test("teams: assign with unknown user → 404; bad body → 422", async () => {
     body: JSON.stringify({ user_id: limitedUserId, team_ids: [] }),
   });
   assert.equal(bad.status, 422);
+  // F-27: unknown team id is a validation error, not an FK 500.
+  const badTeam = await call(adminToken, "/api/team/assign-teams", {
+    method: "POST",
+    body: JSON.stringify({ user_id: limitedUserId, team_ids: [999999999] }),
+  });
+  assert.equal(badTeam.status, 422);
+  assert.equal((await j(badTeam)).message, "The selected team_ids is invalid.");
 });
 
 // ---- sub-clients ------------------------------------------------------------
@@ -390,6 +404,14 @@ test("sub-clients: store requires client_id (422); happy path list+detail", asyn
   assert.ok(list.data.data.some((s: any) => s.guid === row.guid));
   const detail = await call(adminToken, `/api/sub-clients/${row.guid}`);
   assert.equal(detail.status, 200);
+
+  // F-27: an unknown owning client is rejected instead of failing on the FK.
+  const badClient = await call(adminToken, "/api/sub-clients/store", {
+    method: "POST",
+    body: JSON.stringify({ name: `${P4}-sub2`, client_id: 999999999 }),
+  });
+  assert.equal(badClient.status, 422);
+  assert.equal((await j(badClient)).message, "The selected client_id is invalid.");
 });
 
 // ---- users ------------------------------------------------------------------
@@ -469,27 +491,11 @@ test("users: detail shape, search filter, sort, update roles → role_name null"
   assert.equal((await j(up)).data.role_name, null);
 });
 
-// ---- P4c: direct per-user permission grants (UserPermission) ----------------
-// Contract: permissions[] on store/update is a slug list replaced wholesale;
-// GET permissions = role-union ∪ direct; unknown slug → 422 with NO side effects.
-test("P4c: store with direct grants → GET union = role ∪ direct; unknown slug → 422, no orphan", async () => {
-  // unknown slug on store → 422 BEFORE the user row exists (resolve-first ordering)
-  const bad = await call(adminToken, "/api/users/store", {
-    method: "POST",
-    body: JSON.stringify({
-      username: `${P4}perm-bad`, email: `${P4}perm-bad@example.com`, password: "Valid-Pass-9",
-      first_name: "Bad", last_name: "Slug", permissions: ["not-a-real-slug"],
-    }),
-  });
-  assert.equal(bad.status, 422);
-  assert.equal((await j(bad)).message, "Unknown permission: not-a-real-slug");
-  assert.equal(
-    await prisma.user.count({ where: { username: `${P4}perm-bad` } }),
-    0,
-    "no orphan user after unknown-slug 422"
-  );
-
-  // valid store: role treatment_planner (has patient-cases-*) + 2 direct users-* grants
+// ---- P4c: permissions are ROLE-ONLY (F-02) ----------------------------------
+// Contract: a user has exactly their roles' permissions. A `permissions[]` key
+// from an old client is accepted-but-ignored (unknown keys are stripped by
+// zod); no UserPermission rows are ever written or honoured.
+test("P4c: store ignores direct grants — effective perms = role perms", async () => {
   const planner = await prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } });
   const r = await call(adminToken, "/api/users/store", {
     method: "POST",
@@ -497,55 +503,47 @@ test("P4c: store with direct grants → GET union = role ∪ direct; unknown slu
       username: `${P4}perm-ok`, email: `${P4}perm-ok@example.com`, password: "Valid-Pass-9",
       first_name: "Perm", last_name: "Grantee",
       roles: [planner.id],
+      // legacy client still sending grants: must NOT take effect
       permissions: ["users-list", "users-store"],
     }),
   });
   assert.equal(r.status, 200);
   const created = (await j(r)).data;
-  assert.ok(
-    created.permissions.includes("patient-cases-list"),
-    "role-inherited slug present (B1 union)"
+  assert.ok(created.permissions.includes("patient-cases-list"), "role slug present");
+  assert.ok(!created.permissions.includes("users-list"), "direct grant ignored");
+  assert.ok(!created.permissions.includes("users-store"), "direct grant ignored");
+  assert.equal(
+    await prisma.userPermission.count({ where: { userId: created.id } }),
+    0,
+    "no direct grant rows written"
   );
-  assert.ok(created.permissions.includes("users-list") && created.permissions.includes("users-store"),
-    "direct grants present");
 });
 
-test("P4c: update replace semantics + omit = untouched + unknown = 422 no-op", async () => {
+test("P4c: update ignores permissions[] and never creates direct grants", async () => {
   const target = await prisma.user.findUniqueOrThrow({ where: { username: `${P4}perm-ok` } });
 
-  // replace: drop users-store, add approvals-list → old gone, kept/new present
   const rep = await call(adminToken, `/api/users/update/${target.id}`, {
     method: "POST",
     body: JSON.stringify({ permissions: ["users-list", "pending-approvals-list"] }),
   });
   assert.equal(rep.status, 200);
   const after = (await j(rep)).data;
-  assert.ok(after.permissions.includes("pending-approvals-list"));
-  assert.ok(after.permissions.includes("users-list"));
-  assert.ok(!after.permissions.includes("users-store"), "replaced grant gone");
-  assert.ok(after.permissions.includes("patient-cases-list"), "role-union still present");
+  assert.ok(!after.permissions.includes("pending-approvals-list"), "direct grant ignored");
+  assert.ok(!after.permissions.includes("users-list"), "direct grant ignored");
+  assert.ok(after.permissions.includes("patient-cases-list"), "role perms still present");
+  assert.equal(
+    await prisma.userPermission.count({ where: { userId: target.id } }),
+    0,
+    "no direct grant rows written on update"
+  );
 
-  // omit permissions key → direct grants untouched
+  // A plain field update leaves the role-derived set untouched.
   const noop = await call(adminToken, `/api/users/update/${target.id}`, {
     method: "POST",
     body: JSON.stringify({ first_name: "Perm2" }),
   });
   assert.equal(noop.status, 200);
-  const rows = await prisma.userPermission.count({ where: { userId: target.id } });
-  assert.equal(rows, 2, "omit key = leave direct grants");
-
-  // unknown slug → 422 and prior grants intact (resolve-before-write)
-  const bad = await call(adminToken, `/api/users/update/${target.id}`, {
-    method: "POST",
-    body: JSON.stringify({ permissions: ["bogus-slug"] }),
-  });
-  assert.equal(bad.status, 422);
-  assert.equal((await j(bad)).message, "Unknown permission: bogus-slug");
-  assert.equal(
-    await prisma.userPermission.count({ where: { userId: target.id } }),
-    2,
-    "failed update left grants untouched"
-  );
+  assert.ok((await j(noop)).data.permissions.includes("patient-cases-list"));
 });
 
 // userFilters ORs username / first / last / email (recon §4.3) — pin that the
@@ -586,6 +584,121 @@ test("users: paginator beyond last page → empty data, no 500", async () => {
   assert.equal(b.status, 200);
   assert.deepEqual(b.data.data, []);
   assert.equal(b.data.current_page, 99999);
+});
+
+// ---- F-03 / F-04: RBAC hardening --------------------------------------------
+// Role-only enforcement (F-02) is covered by the P4c block above. These pin
+// the guards that stop a soft-deleted role from granting access and stop a
+// non-super actor from escalating.
+async function mkRoleWithPerms(name: string, perms: string[]) {
+  const role = await prisma.role.create({ data: { name: `${P4}${name}`, guardName: "api" } });
+  const rows = await prisma.permission.findMany({ where: { name: { in: perms } } });
+  assert.equal(rows.length, perms.length, "fixture references unknown permissions");
+  await prisma.rolePermission.createMany({
+    data: rows.map((p) => ({ roleId: role.id, permissionId: p.id })),
+  });
+  return role;
+}
+
+async function mkRoleUser(name: string, roleId: number) {
+  const u = await createUser({
+    username: `${P4}${name}`,
+    email: `${P4}${name}@example.com`,
+    password: "Guard-Pass-77",
+  });
+  await prisma.userRole.create({ data: { userId: u.id, roleId } });
+  return u;
+}
+
+test("F-03: soft-deleted role stops granting permissions immediately", async () => {
+  const role = await mkRoleWithPerms("tmp", ["users-list"]);
+  await mkRoleUser("tmpuser", role.id);
+  const token = await login(`${P4}tmpuser@example.com`, "Guard-Pass-77");
+
+  assert.equal((await call(token, "/api/users")).status, 200);
+  await prisma.role.update({ where: { id: role.id }, data: { deletedAt: new Date() } });
+  assert.equal((await call(token, "/api/users")).status, 403);
+});
+
+test("F-03: an in-use role and the super_admin role cannot be deleted", async () => {
+  const role = await mkRoleWithPerms("inuse", ["users-list"]);
+  await mkRoleUser("inuseuser", role.id);
+  assert.equal((await call(adminToken, `/api/roles/${role.id}`, { method: "DELETE" })).status, 422);
+
+  const superRole = await prisma.role.findUniqueOrThrow({ where: { name: "super_admin" } });
+  assert.equal((await call(adminToken, `/api/roles/${superRole.id}`, { method: "DELETE" })).status, 422);
+});
+
+test("F-04: non-super cannot assign super_admin and cannot change own roles", async () => {
+  const editorRole = await mkRoleWithPerms("useradmin", [
+    "users-list", "users-detail", "users-update", "users-store",
+  ]);
+  const editor = await mkRoleUser("useradmin", editorRole.id);
+  const victim = await prisma.user.create({
+    data: {
+      username: `${P4}victim`, email: `${P4}victim@example.com`,
+      passwordHash: await bcrypt.hash("Guard-Pass-77", 10),
+      firstName: "V", lastName: "Ictim", fullName: "V Ictim", is_active: 1, status: 1,
+    },
+  });
+  const token = await login(`${P4}useradmin@example.com`, "Guard-Pass-77");
+  const superRole = await prisma.role.findUniqueOrThrow({ where: { name: "super_admin" } });
+  const clientRole = await prisma.role.findUniqueOrThrow({ where: { name: "client" } });
+
+  const escalate = await call(token, `/api/users/update/${victim.id}`, {
+    method: "POST",
+    body: JSON.stringify({ roles: [superRole.id] }),
+  });
+  assert.equal(escalate.status, 403);
+
+  const selfDemote = await call(token, `/api/users/update/${editor.id}`, {
+    method: "POST",
+    body: JSON.stringify({ roles: [clientRole.id] }),
+  });
+  assert.equal(selfDemote.status, 422);
+});
+
+test("F-04: role editor cannot grant beyond own perms; super_admin role is immutable", async () => {
+  const editorRole = await mkRoleWithPerms("roleeditor", ["roles-detail", "roles-update"]);
+  await mkRoleUser("roleeditor", editorRole.id);
+  const token = await login(`${P4}roleeditor@example.com`, "Guard-Pass-77");
+
+  const target = await mkRoleWithPerms("granttarget", []);
+  const delPerm = await prisma.permission.findUniqueOrThrow({ where: { name: "users-delete" } });
+  const grant = await call(token, `/api/roles/${target.id}/permissions`, {
+    method: "PUT",
+    body: JSON.stringify({ permission_ids: [delPerm.id] }),
+  });
+  assert.equal(grant.status, 403);
+
+  const superRole = await prisma.role.findUniqueOrThrow({ where: { name: "super_admin" } });
+  const editSuper = await call(adminToken, `/api/roles/${superRole.id}/permissions`, {
+    method: "PUT",
+    body: JSON.stringify({ permission_ids: [delPerm.id] }),
+  });
+  assert.equal(editSuper.status, 422);
+});
+
+test("F-08: marking a user Inactive blocks login and invalidates the session", async () => {
+  const clientRole = await prisma.role.findUniqueOrThrow({ where: { name: "client" } });
+  const u = await mkRoleUser("inactive", clientRole.id);
+  const token = await login(`${P4}inactive@example.com`, "Guard-Pass-77");
+
+  const upd = await call(adminToken, `/api/users/update/${u.id}`, {
+    method: "POST",
+    body: JSON.stringify({ status: 0 }),
+  });
+  assert.equal(upd.status, 200);
+  const row = (await j(upd)).data;
+  assert.equal(row.status, 0);
+
+  const relogin = await fetch(`${base}/api/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: `${P4}inactive@example.com`, password: "Guard-Pass-77" }),
+  });
+  assert.equal(relogin.status, 401);
+  assert.equal((await call(token, "/api/user/get_user_from_token")).status, 401);
 });
 
 test("users: self-delete blocked (422); other user deleted → 404 after", async () => {

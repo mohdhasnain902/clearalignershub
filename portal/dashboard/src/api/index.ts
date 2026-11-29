@@ -136,6 +136,10 @@ export interface SessionUser {
   // ROLE / PERMISSION slugs (bootstrap payload).
   roles: string[]
   permissions: string[]
+  // F-05/F-19: Role.caseScope union + the statuses a stage role may see
+  // (null = no status filter: all-scope or own-scope).
+  case_scopes: string[]
+  visible_statuses: number[] | null
   // COUNT bag: cases_N_count etc.
   [k: string]: unknown
 }
@@ -537,12 +541,23 @@ export const patientCases = {
 
   /**
    * Q5 assign: POST /patient_cases/case_assign_to (perm patient-cases-case-assign-to).
-   * Body `user_id` = selected planner (original SPA field; backend also accepts
-   * `assign_to`). `p_case_status` is the auto-bump: `"2"` when current is `"1"`,
-   * else the current status string (server also derives this — parity field).
+   * `assign_role` selects the slot (planner | qa | post_processing); the server
+   * validates the target by capability, not by role name.
    */
-  assignTo: (payload: { p_case_id: string; user_id: number; p_case_status?: string }) =>
-    request<CaseDetail>(`/patient_cases/case_assign_to`, { method: 'POST', body: payload }),
+  assignTo: (payload: {
+    p_case_id: string
+    user_id: number
+    assign_role?: 'planner' | 'qa' | 'post_processing'
+    p_case_status?: string
+  }) => request<CaseDetail>(`/patient_cases/case_assign_to`, { method: 'POST', body: payload }),
+
+  /** F-10: the status options the API would accept for this case + actor. */
+  transitions: (idOrGuid: string | number) =>
+    request<{ to: number; label: string }[]>(`/patient_cases/${idOrGuid}/transitions`),
+
+  /** F-11: assignable users for a slot (planner | qa | post_processing). */
+  assignable: (kind: 'planner' | 'qa' | 'post_processing') =>
+    request<UserBrief[]>(`/user/assignable/${kind}`),
 
   /**
    * Form A/B status POST: POST /patient_cases/update_patient_case_status

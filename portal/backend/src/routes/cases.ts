@@ -28,6 +28,7 @@ import { Router } from "express";
 import type { Request } from "express";
 import multer from "multer";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -40,11 +41,12 @@ import { activeMatch, iso, assertUnique } from "../lib/crud.js";
 import { caseFilters, historyFilters } from "../lib/filters.js";
 import {
   applyStatusChange,
+  availableTransitions,
   StatusMachineError,
   STATUS_LABELS,
   STATUS,
-  statusesVisibleTo,
 } from "../lib/statusMachine.js";
+import { caseScopeWhere, canAccessCase } from "../lib/caseAccess.js";
 
 export const casesRouter = Router(); // mounted /api/patient_cases
 export const caseMiscRouter = Router(); // mounted /api  (/cases_histories, /check_case_id, /files)
@@ -139,9 +141,20 @@ const STORAGE_DIR = path.resolve(process.env.STORAGE_DIR ?? "storage");
 const MAX_UPLOAD = 200 * 1024 * 1024; // 200 MB (ARCH §8 — STL archives are large)
 const ALLOWED_EXT = new Set([".stl", ".zip", ".pdf", ".jpg", ".jpeg", ".png", ".webp"]);
 
+// F-14: uploads go to a temp dir, not RAM (files + fields are also capped —
+// memoryStorage with an unlimited file count was a trivial OOM).
+export const tmpUploadStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    const dir = path.join(os.tmpdir(), "cah-uploads");
+    fs.mkdirSync(dir, { recursive: true });
+    cb(null, dir);
+  },
+  filename: (_req, _file, cb) => cb(null, randomUUID()),
+});
+
 const caseUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_UPLOAD },
+  storage: tmpUploadStorage,
+  limits: { fileSize: MAX_UPLOAD, files: 15, fields: 60 },
   fileFilter: (_req, file, cb) => {
     // STL mime is unreliable (often application/octet-stream) → ext allow-list.
     const ext = path.extname(file.originalname).toLowerCase();
@@ -161,13 +174,20 @@ function handleCaseUpload(req: Request, res: any, next: any) {
   });
 }
 
-/** Write one memory-stored file into storage/<caseGuid>/; returns stored name. */
+/** Move an uploaded file into storage/<caseGuid>/; returns the stored name. */
 export function saveToCaseDir(caseGuid: string, file: Express.Multer.File): string {
   const ext = path.extname(file.originalname).toLowerCase() || ".bin";
   const dir = path.join(STORAGE_DIR, caseGuid);
   fs.mkdirSync(dir, { recursive: true });
   const stored = `${randomUUID()}${ext}`;
-  fs.writeFileSync(path.join(dir, stored), file.buffer);
+  const dest = path.join(dir, stored);
+  if (file.path) {
+    // tmp → storage may cross volumes; copy then drop the temp file.
+    fs.copyFileSync(file.path, dest);
+    fs.unlinkSync(file.path);
+  } else {
+    fs.writeFileSync(dest, file.buffer);
+  }
   return stored;
 }
 
@@ -267,16 +287,38 @@ function scalarsToPrisma(body: Partial<ScalarBody>, mode: "create" | "update"): 
   return data;
 }
 
-// client_id resolution: explicit body value wins; else a client/sub_client
-// actor self-owns the case (recon §8 has no client picker on the create form).
+/** True when the actor may only ever act on their own cases ("own" and nothing wider). */
+const isOwnOnly = (a: AuthContext) =>
+  a.caseScopes.includes("own") && !a.caseScopes.some((s) => s === "all" || s === "stage");
+
+// client_id resolution: own-scope users always own what they create (F-16 —
+// they must not be able to hand a case to another user); staff may pick any
+// active "own"-scope (client) user.
 async function resolveClientId(body: Partial<ScalarBody>, actor: AuthContext): Promise<number | null> {
+  if (isOwnOnly(actor)) return actor.userId;
   if (body.client_id != null) {
-    const u = await prisma.user.findFirst({ where: { id: body.client_id, deletedAt: null, is_active: 1 } });
+    const u = await prisma.user.findFirst({
+      where: {
+        id: body.client_id,
+        deletedAt: null,
+        is_active: 1,
+        roles: { some: { role: { caseScope: "own", deletedAt: null } } },
+      },
+    });
     if (!u) throw new StatusMachineError(422, "The selected client id is invalid.");
     return u.id;
   }
-  if (actor.roleNames.includes("client") || actor.roleNames.includes("sub_client")) return actor.userId;
   return null;
+}
+
+// A sub-client must exist and, for own-scope users, belong to them (F-16).
+async function assertSubClient(subClientId: number | null | undefined, actor: AuthContext) {
+  if (subClientId == null) return;
+  const owners = isOwnOnly(actor) ? [actor.userId] : undefined;
+  const sc = await prisma.subClient.findFirst({
+    where: { id: subClientId, deletedAt: null, ...(owners ? { clientId: { in: owners } } : {}) },
+  });
+  if (!sc) throw new StatusMachineError(422, "The selected sub client id is invalid.");
 }
 
 // ---------------------------------------------------------------------------
@@ -497,10 +539,7 @@ const listInclude = { creator: userWithRoles, planner: userWithRoles } as const;
 
 // ---------------------------------------------------------------------------
 // Lookup + IDOR scope (QA §10: client A must not reach client B's case).
-// Clients/sub-clients are scoped to cases they created, own, or that hang off
-// their sub-clients (D19). Internal roles: visibility is permission-derived
-// (STATUS_PERM_SCOPE, 2026-10-20 extension) — super_admin sees all; stage
-// roles see only the statuses their held transition perms act on.
+// One rule for every route: lib/caseAccess.caseScopeWhere (Role.caseScope).
 // ---------------------------------------------------------------------------
 async function findCase(param: string) {
   const q = String(param);
@@ -508,31 +547,16 @@ async function findCase(param: string) {
   return prisma.patientCase.findFirst({ where: { deletedAt: null, ...where }, include: detailInclude });
 }
 
-export function caseScope(actor: AuthContext): {
-  OR?: Record<string, unknown>[];
-  status?: { in: number[] };
-} {
-  const internal = actor.roleNames.some((r) => r !== "client" && r !== "sub_client");
-  if (!internal) {
-    // Clients/sub-clients: own-case OR-scope, any status (archive included).
-    return {
-      OR: [
-        { createdBy: actor.userId },
-        { clientId: actor.userId },
-        { subClient: { clientId: actor.userId } },
-      ],
-    };
-  }
-  // Internal roles: stage visibility derived from held transition perms
-  // (STATUS_PERM_SCOPE). null → no filter (super_admin); empty set →
-  // `{ status: { in: [] } }` matches nothing (least privilege).
-  const vis = statusesVisibleTo(actor.roleNames, actor.permSlugs);
-  return vis === null ? {} : { status: { in: vis } };
+function scopedWhere(actor: AuthContext, filters: Record<string, unknown>) {
+  const scope = caseScopeWhere(actor);
+  return Object.keys(scope).length > 0 ? { AND: [filters, scope] } : filters;
 }
 
-function scopedWhere(actor: AuthContext, filters: Record<string, unknown>) {
-  const scope = caseScope(actor);
-  return Object.keys(scope).length > 0 ? { AND: [filters, scope] } : filters;
+/** Case lookup that also enforces the actor's scope. null ⇒ 404 (no existence leak). */
+async function findScopedCase(actor: AuthContext, param: string) {
+  const kase = await findCase(param);
+  if (!kase) return null;
+  return (await canAccessCase(actor, kase.id)) ? kase : null;
 }
 
 // File-attachment side effects shared by store + update. Scalar STL/attachment
@@ -659,6 +683,7 @@ casesRouter.post(
       if (dupe) return fail(res, 422, dupe);
     }
     const clientId = await resolveClientId(body, req.auth!);
+    await assertSubClient(body.sub_client_id, req.auth!);
 
     // Create scalars first so the row guid exists → files land in its dir.
     const row = await prisma.patientCase.create({
@@ -689,19 +714,29 @@ casesRouter.get(
   "/:id",
   ...gate("detail"),
   asyncHandler(async (req, res) => {
-    const kase = await findCase(req.params.id!);
+    const kase = await findScopedCase(req.auth!, req.params.id!);
     if (!kase) return fail(res, 404, "Not found");
-    // IDOR: client/sub_client may only read in-scope cases (QA §10).
-    const scope = caseScope(req.auth!);
-    if (scope.status && !scope.status.in.includes(kase.status)) return fail(res, 404, "Not found");
-    if (scope.OR) {
-      const inScope = await prisma.patientCase.findFirst({
-        where: { id: kase.id, OR: scope.OR as never },
-        select: { id: true },
-      });
-      if (!inScope) return fail(res, 404, "Not found");
-    }
     return ok(res, caseDetailJson(kase));
+  })
+);
+
+// ===========================================================================
+// GET /patient_cases/:guid/transitions — the status menu the API would accept
+// for this actor (F-10: stops the SPA keeping its own copy of the matrix).
+// ===========================================================================
+casesRouter.get(
+  "/:id/transitions",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const kase = await findScopedCase(req.auth!, req.params.id!);
+    if (!kase) return fail(res, 404, "Not found");
+    const actor = {
+      userId: req.auth!.userId,
+      username: req.auth!.user.username,
+      roles: req.auth!.roleNames,
+      permissions: req.auth!.permSlugs,
+    };
+    return ok(res, availableTransitions(actor, kase.status));
   })
 );
 
@@ -713,16 +748,10 @@ casesRouter.post(
   ...gate("update"),
   handleCaseUpload,
   asyncHandler(async (req, res) => {
-    const kase = await findCase(req.params.id!);
+    const kase = await findScopedCase(req.auth!, req.params.id!);
     if (!kase) return fail(res, 404, "Not found");
-    const scope = caseScope(req.auth!);
-    if (scope.status && !scope.status.in.includes(kase.status)) return fail(res, 404, "Not found");
-    if (scope.OR) {
-      const inScope = await prisma.patientCase.findFirst({
-        where: { id: kase.id, OR: scope.OR as never },
-        select: { id: true },
-      });
-      if (!inScope) return fail(res, 404, "Not found");
+    if (kase.status === STATUS.CASE_COMPLETED || kase.status === STATUS.CASE_CANCELLED) {
+      return fail(res, 422, "Completed or cancelled cases cannot be edited.");
     }
 
     const parsed = scalarSchema.partial().safeParse(req.body);
@@ -742,8 +771,13 @@ casesRouter.post(
     }
 
     const data = scalarsToPrisma(body, "update");
-    if (body.client_id != null) data.clientId = await resolveClientId(body, req.auth!);
-    if (body.sub_client_id != null) data.subClientId = body.sub_client_id;
+    if (body.client_id != null && !isOwnOnly(req.auth!)) {
+      data.clientId = await resolveClientId(body, req.auth!);
+    }
+    if (body.sub_client_id != null) {
+      await assertSubClient(body.sub_client_id, req.auth!);
+      data.subClientId = body.sub_client_id;
+    }
 
     await prisma.patientCase.update({ where: { id: kase.id }, data: data as never });
     const up = await applyUploads(kase.id, kase.guid, req.files as Express.Multer.File[], "update");
@@ -763,7 +797,7 @@ casesRouter.delete(
   "/:id",
   ...gate("delete"),
   asyncHandler(async (req, res) => {
-    const kase = await findCase(req.params.id!);
+    const kase = await findScopedCase(req.auth!, req.params.id!);
     if (!kase) return fail(res, 404, "Not found");
     await prisma.patientCase.update({ where: { id: kase.id }, data: { deletedAt: new Date() } });
     return ok(res, null, "Case deleted");
@@ -778,6 +812,33 @@ casesRouter.delete(
 // status = 2 always (p_case_status may carry the current status as a no-op).
 // Target must hold the treatment_planner role (D22).
 // ===========================================================================
+// Who may be assigned = holds ALL listed permissions (capability, not role
+// name — F-06/F-11). F-11: qaId / postProcessingId had NO writer, so "Ready
+// For QA" (target 3) and 13/14 always failed with 422.
+const ASSIGN_KINDS = {
+  planner: { column: "plannerId", caps: ["approve-planner-case", "case-plans-store"] },
+  qa: { column: "qaId", caps: ["reject-planner-case", "ready-for-qa"] },
+  post_processing: { column: "postProcessingId", caps: ["upload-stl-file", "upload-container-file"] },
+} as const;
+type AssignKind = keyof typeof ASSIGN_KINDS;
+
+function usersWithAllPerms(caps: readonly string[]) {
+  return {
+    deletedAt: null,
+    is_active: 1,
+    AND: caps.map((slug) => ({
+      roles: {
+        some: {
+          role: {
+            deletedAt: null,
+            permissions: { some: { permission: { name: slug, deletedAt: null } } },
+          },
+        },
+      },
+    })),
+  };
+}
+
 casesRouter.post(
   "/case_assign_to",
   ...gate("case-assign-to"),
@@ -786,40 +847,53 @@ casesRouter.post(
     // Frontend sends user_id; older callers sent assign_to — accept both.
     const rawAssign = req.body?.user_id ?? req.body?.assign_to;
     const assignTo = Number(rawAssign);
+    const kind = String(req.body?.assign_role ?? "planner") as AssignKind;
     if (!pCaseId) return fail(res, 422, "The p case id field is required.");
+    if (!(kind in ASSIGN_KINDS)) return fail(res, 422, "The assign role is invalid.");
     if (!Number.isInteger(assignTo) || assignTo <= 0) {
       return fail(res, 422, "The selected assign to is invalid.");
     }
 
-    const kase = await findCase(pCaseId);
+    const kase = await findScopedCase(req.auth!, pCaseId);
     if (!kase) return fail(res, 404, "Case not found");
+    if (kase.status === STATUS.CASE_COMPLETED || kase.status === STATUS.CASE_CANCELLED) {
+      return fail(res, 422, "Completed or cancelled cases cannot be reassigned.");
+    }
 
-    const planner = await prisma.user.findFirst({
-      where: {
-        id: assignTo,
-        deletedAt: null,
-        is_active: 1,
-        roles: { some: { role: { name: "treatment_planner" } } },
-      },
-    });
-    if (!planner) return fail(res, 422, "The selected assign to is invalid.");
+    const cfg = ASSIGN_KINDS[kind];
+    const target = await prisma.user.findFirst({ where: { id: assignTo, ...usersWithAllPerms(cfg.caps) } });
+    if (!target) return fail(res, 422, "The selected assign to is invalid.");
 
-    // Only bump 1→2 (Q5). Other statuses keep their current value — p_case_status
-    // is a parity no-op (frontend sends it but the original never overwrote mid-flow).
-    const nextStatus = kase.status === STATUS.NEW_CASE ? STATUS.IN_PLANNING : kase.status;
+    // Only bump 1→2 on planner assignment (Q5). Other statuses keep their
+    // current value — p_case_status is a parity no-op.
+    const nextStatus =
+      kind === "planner" && kase.status === STATUS.NEW_CASE ? STATUS.IN_PLANNING : kase.status;
 
-    const label = planner.fullName || planner.username;
+    const label = target.fullName || target.username;
     const result = await prisma.$transaction(async (tx) => {
       await tx.patientCase.update({
         where: { id: kase.id },
-        data: { plannerId: planner.id, status: nextStatus },
+        data: { [cfg.column]: target.id, status: nextStatus },
       });
       // Q4: every case-status write lands a history row server-side.
       const row = await tx.caseStatusUser.create({
-        data: { pCaseId: kase.id, userId: planner.id, caseStatus: nextStatus },
+        data: { pCaseId: kase.id, userId: target.id, caseStatus: nextStatus, createdBy: req.auth!.userId },
       });
       const c = await tx.caseStatusComment.create({
-        data: { caseStatusUserId: row.id, body: `Case is assigned to ${label}` },
+        data: {
+          caseStatusUserId: row.id,
+          body: kind === "planner" ? `Case is assigned to ${label}` : `Case is assigned to ${label} (${kind})`,
+        },
+      });
+      // F-28: the assignee's bell should light up too.
+      await tx.notification.create({
+        data: {
+          title: `Case ${kase.caseId ?? kase.id} assigned`,
+          body: `Case is assigned to you (${kind})`,
+          urlAction: `/case-detail/${kase.guid}`,
+          userId: target.id,
+          createdBy: req.auth!.userId,
+        },
       });
       return { statusUserId: row.id, commentId: c.id };
     });
@@ -860,7 +934,7 @@ casesRouter.post(
       return fail(res, 422, "The selected case status is invalid."); // 17 included — dead value
     }
 
-    const kase = await findCase(p_case_id);
+    const kase = await findScopedCase(req.auth!, p_case_id);
     if (!kase) return fail(res, 404, "Case not found");
 
     const actor = {
@@ -934,12 +1008,13 @@ completedCasesRouter.get(
   requirePermission("patient-cases-list"),
   asyncHandler(async (req, res) => {
     const { page, perPage, skip, take } = parsePage(req);
-    const where = {
-      AND: [caseFilters(req.query as Record<string, unknown>), { status: STATUS.CASE_COMPLETED }, caseScope(req.auth!)],
-    };
-    const effective = Object.keys(caseScope(req.auth!)).length
-      ? (where as never)
-      : ({ AND: [caseFilters(req.query as Record<string, unknown>), { status: STATUS.CASE_COMPLETED }] } as never);
+    const effective = {
+      AND: [
+        caseFilters(req.query as Record<string, unknown>),
+        { status: STATUS.CASE_COMPLETED, deletedAt: null },
+        caseScopeWhere(req.auth!),
+      ],
+    } as never;
     const [rows, total] = await Promise.all([
       prisma.patientCase.findMany({ where: effective, include: listInclude, orderBy: caseOrderBy(req), skip, take }),
       prisma.patientCase.count({ where: effective }),
@@ -989,30 +1064,38 @@ caseMiscRouter.get(
 );
 
 // ===========================================================================
-// GET /user/treatment-planners[?caseUid=] + /user/treatment-planners-quality-check
-// — SPA dropdowns for the assign control (FP §9) and QA. RequireAuth only —
-// no slug exists for these (recon §7). D15: `caseUid` accepted but not used
-// for filtering (a select needs the FULL planner list; the SPA highlights the
-// current assignee from case.planner_id).
+// GET /user/assignable/:kind + legacy planner/QA aliases — SPA dropdowns.
+// Capability-derived (F-06/F-11): one list per assignable slot, gated by the
+// assign permission (users without it have no business pulling staff emails).
 // ===========================================================================
-async function roleUsers(roleName: string) {
+async function assignable(kind: AssignKind) {
   const rows = await prisma.user.findMany({
-    where: { deletedAt: null, is_active: 1, roles: { some: { role: { name: roleName } } } },
+    where: usersWithAllPerms(ASSIGN_KINDS[kind].caps),
     orderBy: { fullName: "asc" },
   });
   return rows.map(userBrief);
 }
+const assignGate = [requireAuth, requirePermission("patient-cases-case-assign-to")];
 
+userCaseExtrasRouter.get(
+  "/user/assignable/:kind",
+  ...assignGate,
+  asyncHandler(async (req, res) => {
+    const kind = req.params.kind as AssignKind;
+    if (!(kind in ASSIGN_KINDS)) return fail(res, 404, "Not found");
+    return ok(res, await assignable(kind));
+  })
+);
+// Legacy aliases keep the current SPA working.
 userCaseExtrasRouter.get(
   "/user/treatment-planners",
-  requireAuth,
-  asyncHandler(async (_req, res) => ok(res, await roleUsers("treatment_planner")))
+  ...assignGate,
+  asyncHandler(async (_req, res) => ok(res, await assignable("planner")))
 );
-
 userCaseExtrasRouter.get(
   "/user/treatment-planners-quality-check",
-  requireAuth,
-  asyncHandler(async (_req, res) => ok(res, await roleUsers("quality_check")))
+  ...assignGate,
+  asyncHandler(async (_req, res) => ok(res, await assignable("qa")))
 );
 
 // ===========================================================================
@@ -1054,24 +1137,6 @@ function streamFile(res: any, abs: string) {
 // same disk layout + stream + related-users access matrix.
 export { STORAGE_DIR, streamFile };
 
-// D-4B-2 related-users matrix for /uploads/pdf + /uploads/images: super_admin,
-// any internal staff role, or the case's creator / client / planner / QA /
-// post-processor. (Narrower than /files/:guid, which is any-auth per D16.)
-export function actorCanAccessCase(
-  actor: AuthContext,
-  kase: { createdBy: number | null; clientId: number | null; plannerId: number | null; qaId: number | null; postProcessingId: number | null }
-): boolean {
-  if (actor.roleNames.includes("super_admin")) return true;
-  if (actor.roleNames.some((r) => r !== "client" && r !== "sub_client")) return true;
-  return (
-    kase.createdBy === actor.userId ||
-    kase.clientId === actor.userId ||
-    kase.plannerId === actor.userId ||
-    kase.qaId === actor.userId ||
-    kase.postProcessingId === actor.userId
-  );
-}
-
 caseMiscRouter.get(
   "/files/:guid",
   requireAuth,
@@ -1086,6 +1151,8 @@ caseMiscRouter.get(
     ]);
     const row = img ?? xray ?? pdf;
     if (row) {
+      // F-05: any logged-in user could download any patient's file by guid.
+      if (!(await canAccessCase(req.auth!, row.pCase.id))) return fail(res, 404, "File not found");
       const abs = path.join(STORAGE_DIR, row.pCase.guid, row.fileName);
       if (streamFile(res, abs)) return;
       return fail(res, 404, "File not found");
@@ -1097,6 +1164,7 @@ caseMiscRouter.get(
     if (SCALAR_FILE_FIELDS.has(field)) {
       const col = snakeToCamel.get(field) ?? field;
       const kase = await prisma.patientCase.findFirst({ where: { guid, deletedAt: null } });
+      if (kase && !(await canAccessCase(req.auth!, kase.id))) return fail(res, 404, "File not found");
       const fileName = kase ? (kase as unknown as Record<string, string | null>)[col] : null;
       if (kase && fileName) {
         const abs = path.join(STORAGE_DIR, kase.guid, fileName);

@@ -2,9 +2,18 @@
 
 # Dependencies
 node_modules/
+
+# Secrets / env (keep only *.example templates tracked)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.bak
+package.json.bak
+
+# Binary fixtures & runtime uploads — never commit
+*.stl
+portal/storage/
+portal/backend/storage/
 
 # Build outputs
 dist/
@@ -35,5 +44,3 @@ Thumbs.db
 # Test artifacts
 coverage/
 *.lcov
-# Runtime uploads (case files) — never commit
-portal/backend/storage/

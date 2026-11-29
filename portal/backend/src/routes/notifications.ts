@@ -13,7 +13,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { ok, fail, asyncHandler } from "../lib/envelope.js";
 import { requireAuth, type AuthContext } from "../lib/auth.js";
-import { requireRole } from "../middleware/rbac.js";
+import { requirePermission } from "../middleware/rbac.js";
 import { paginate, parsePage } from "../lib/paginate.js";
 
 export const notificationsRouter = Router(); //   /api/notifications
@@ -109,7 +109,7 @@ const storeSchema = z.object({
 notificationsRouter.post(
   "/store",
   requireAuth,
-  requireRole("super_admin", "case_submission"),
+  requirePermission("notifications-store"),
   asyncHandler(async (req, res) => {
     const parsed = storeSchema.safeParse(req.body);
     if (!parsed.success) {

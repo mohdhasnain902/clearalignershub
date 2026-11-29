@@ -2,7 +2,7 @@
 //
 // Contract sources: FRONTEND-PROMPT §7 (section order, top-line sentence table,
 // history branch rule + per-status chains, assign widget, Form A/B, STL tiles),
-// status/index.ts (MAP_B, TRANSITIONS, canTransition), lib/caseSentences.ts
+// status/index.ts (MAP_B), GET /patient_cases/:id/transitions, lib/caseSentences.ts
 // (verbatim sentence builders), api patientCases.getDetail/assignTo/updateStatus.
 //
 // Sic strings are BYTE-VERBATIM (blueprint §341): "Stl BIte Scan File",
@@ -24,7 +24,7 @@ import {
   type CaseStatusUserRow,
   type UserBrief,
 } from '../api'
-import { MAP_B, availableTransitions, formBOptions } from '../status'
+import { MAP_B, formBOptions } from '../status'
 import {
   historyBranch,
   historySep,
@@ -51,9 +51,18 @@ const STL_LOCATIONS = [
   'Shining',
 ] as const
 
-// Statuses that switch the status area to Form B for post_processing/super_admin.
+// Statuses that switch the status area to Form B (F-19: the ability to upload
+// post-processing files decides, not a role name).
 const FORM_B_STATUSES = new Set([9, 10, 11, 12, 13, 14, 15])
-const FORM_B_ROLES = new Set(['post_processing', 'super_admin'])
+
+// F-11: the three slots a case is assigned to. QA and post-processing had no
+// UI (or API) writer, so "Ready For QA" always dead-ended.
+type AssignKind = 'planner' | 'qa' | 'post_processing'
+const ASSIGN_SLOTS: { value: AssignKind; label: string }[] = [
+  { value: 'planner', label: 'Planner' },
+  { value: 'qa', label: 'QA' },
+  { value: 'post_processing', label: 'Post-processing' },
+]
 
 // Branch-B history card statuses that render a sentence (16/17/19 → "").
 const BRANCH_B_VISIBLE = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 18])
@@ -64,7 +73,7 @@ const BRANCH_A_GATED = new Set([2, 3, 6])
 
 export default function CaseDetailPage() {
   const { guid } = useParams<{ guid: string }>()
-  const { user, roles, permissions, has } = useAuth()
+  const { user, has } = useAuth()
 
   const [kase, setKase] = useState<CaseDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -78,8 +87,9 @@ export default function CaseDetailPage() {
     return () => window.clearInterval(t)
   }, [])
 
-  // Assign widget
-  const [planners, setPlanners] = useState<UserBrief[]>([])
+  // Assign widget — one list per slot; the server decides who is eligible.
+  const [assignKind, setAssignKind] = useState<AssignKind>('planner')
+  const [assignees, setAssignees] = useState<UserBrief[]>([])
   const [selectedPlanner, setSelectedPlanner] = useState('')
   const [assigning, setAssigning] = useState(false)
 
@@ -119,47 +129,51 @@ export default function CaseDetailPage() {
     void loadCase()
   }, [loadCase])
 
-  // Planners dropdown (D15) — only when assign perm is held.
+  // F-10: the server owns the transition matrix; the UI only renders it.
+  const [transitions, setTransitions] = useState<{ to: number; label: string }[]>([])
+  const loadedStatus = kase?.status
+  const loadedGuid = kase?.guid
   useEffect(() => {
-    if (!has('patient-cases-case-assign-to') || !guid) return
+    if (!loadedGuid) return
     let cancelled = false
     void patientCases
-      .treatmentPlanners(guid)
+      .transitions(loadedGuid)
       .then((rows) => {
-        if (!cancelled) setPlanners(rows)
+        if (!cancelled) setTransitions(rows)
       })
       .catch(() => {
-        if (!cancelled) setPlanners([])
+        if (!cancelled) setTransitions([])
       })
     return () => {
       cancelled = true
     }
-  }, [guid, has])
+  }, [loadedGuid, loadedStatus])
 
-  const actor = useMemo(
-    () => ({
-      permissions,
-      roles,
-      username: user?.username ?? null,
-    } as { permissions: readonly string[]; roles: readonly string[]; username?: string | null }),
-    [permissions, roles, user?.username],
-  )
+  // Assignable users for the selected slot — only when the assign perm is held.
+  useEffect(() => {
+    if (!has('patient-cases-case-assign-to') || !guid) return
+    let cancelled = false
+    void patientCases
+      .assignable(assignKind)
+      .then((rows) => {
+        if (!cancelled) setAssignees(rows)
+      })
+      .catch(() => {
+        if (!cancelled) setAssignees([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [guid, has, assignKind])
 
-  // SessionUser carries roles[] only (no role_name key — userJson.ts).
-  const viewerRole = roles[0] ?? null
-  const branch = historyBranch(viewerRole)
+  // F-19: history branch follows the role's case scope, not its name.
+  const branch = historyBranch((user?.case_scopes ?? []).includes('own'))
   const isFormBViewer =
-    kase != null && FORM_B_STATUSES.has(kase.status) && FORM_B_ROLES.has(roles[0] ?? '')
+    kase != null && FORM_B_STATUSES.has(kase.status) && (has('upload-stl-file') || has('upload-container-file'))
 
-  // Status area: Form A options (or empty when guards fail).
-  const formAOptions = useMemo(
-    () => (kase ? availableTransitions(actor, kase.status) : []),
-    [actor, kase],
-  )
-  const formBSelectOptions = useMemo(
-    () => (kase ? formBOptions(actor, kase.status) : []),
-    [actor, kase],
-  )
+  // Status area: options are exactly what the API would accept.
+  const formAOptions = transitions
+  const formBSelectOptions = formBOptions(transitions)
 
   const topLine = kase ? topLineSentence(kase) : ''
 
@@ -196,6 +210,7 @@ export default function CaseDetailPage() {
       await patientCases.assignTo({
         p_case_id: kase.guid,
         user_id: Number(selectedPlanner),
+        assign_role: assignKind,
         p_case_status: pCaseStatus,
       })
       await loadCase()
@@ -450,9 +465,30 @@ export default function CaseDetailPage() {
             {assignedLabel ? `This case is assigned to ${assignedLabel}` : 'Assign Case to Planner'}
           </h3>
           <form onSubmit={handleAssign} className="flex flex-col sm:flex-row gap-3 items-end">
+            <div className="w-full sm:w-44">
+              <label className="label" htmlFor="select-assign-role">
+                Assign to
+              </label>
+              <select
+                id="select-assign-role"
+                className="input"
+                value={assignKind}
+                onChange={(e) => {
+                  setAssignKind(e.target.value as AssignKind)
+                  setSelectedPlanner('')
+                }}
+                data-testid="select-assign-role"
+              >
+                {ASSIGN_SLOTS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="flex-1 w-full">
               <label className="label" htmlFor="select-planner">
-                Select Planner
+                Select {ASSIGN_SLOTS.find((s) => s.value === assignKind)?.label ?? 'Planner'}
               </label>
               <select
                 id="select-planner"
@@ -461,8 +497,8 @@ export default function CaseDetailPage() {
                 onChange={(e) => setSelectedPlanner(e.target.value)}
                 data-testid="select-planner"
               >
-                <option value="">Select planner</option>
-                {planners.map((p) => (
+                <option value="">Select {assignKind === 'qa' ? 'QA' : assignKind === 'post_processing' ? 'post-processing' : 'planner'}</option>
+                {assignees.map((p) => (
                   <option key={p.id} value={String(p.id)}>
                     {p.full_name || p.username}
                   </option>
@@ -830,7 +866,7 @@ export default function CaseDetailPage() {
           {/* Case history header — trailing space before role name (sic). */}
           <div className="card">
             <h3 className="text-sm-mono text-[--fg-muted] tracking-widest mb-4" data-testid="case-history-header">
-              Case history {viewerRole ?? ''}
+              Case history
             </h3>
             {kase.case_status_users.length === 0 ? (
               <p className="text-[--fg-muted] text-sm">No history yet</p>

@@ -6,6 +6,7 @@ import { Router } from "express";
 import { ok, asyncHandler } from "../lib/envelope.js";
 import { requireAuth } from "../lib/auth.js";
 import { computeUserCounts, userJson } from "../lib/userJson.js";
+import { caseScopeWhere } from "../lib/caseAccess.js";
 
 export const dashboardRouter = Router();
 
@@ -14,7 +15,7 @@ dashboardRouter.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const auth = req.auth!;
-    const counts = await computeUserCounts(auth.userId);
+    const counts = await computeUserCounts(auth.userId, caseScopeWhere(auth));
     return ok(res, userJson(auth.user as never, counts));
   })
 );

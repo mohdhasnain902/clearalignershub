@@ -50,7 +50,18 @@ export interface CrudConfig {
   // List `sort_by` whitelist: query param → Prisma column. Default only `id`
   // (safe floor); groups with extra sortable columns extend it (§10 Users).
   sortFields?: Record<string, string>;
+  // Return an error message to block the operation, or null to allow it.
+  // beforeStore validates cross-table references (FK guard) before insert.
+  beforeStore?: (body: any) => Promise<string | null>;
+  beforeDelete?: (row: any) => Promise<string | null>;
+  beforeUpdate?: (row: any, body: any) => Promise<string | null>;
+  // When set, store/update/delete respond 405 with this message.
+  readOnly?: string;
 }
+
+// 405 helper so a read-only group explains itself instead of silently ignoring writes.
+const readOnlyFail = (cfg: CrudConfig, res: Parameters<typeof fail>[0]) =>
+  cfg.readOnly ? fail(res, 405, cfg.readOnly) : null;
 
 export function crudRouter(cfg: CrudConfig): Router {
   const router = createRouter();
@@ -102,10 +113,14 @@ export function crudRouter(cfg: CrudConfig): Router {
     "/store",
     ...gate("store"),
     asyncHandler(async (req, res) => {
+      const blocked = readOnlyFail(cfg, res);
+      if (blocked) return blocked;
       const parsed = cfg.storeSchema.safeParse(req.body);
       if (!parsed.success) {
         return fail(res, 422, parsed.error.issues[0]?.message ?? "Invalid input");
       }
+      const blockedStore = cfg.beforeStore ? await cfg.beforeStore(parsed.data) : null;
+      if (blockedStore) return fail(res, 422, blockedStore);
       // Laravel-style unique validation (e.g. "The name has already been taken.")
       // Spans soft-deleted rows: the DB @unique does too (no partial index),
       // so filtering deletedAt here would 500 on P2002 for a deleted-held
@@ -142,12 +157,16 @@ export function crudRouter(cfg: CrudConfig): Router {
     "/update/:id",
     ...gate("update"),
     asyncHandler(async (req, res) => {
+      const blocked = readOnlyFail(cfg, res);
+      if (blocked) return blocked;
       const parsed = cfg.updateSchema.safeParse(req.body);
       if (!parsed.success) {
         return fail(res, 422, parsed.error.issues[0]?.message ?? "Invalid input");
       }
       const existing = await d.findFirst({ where: activeMatch(req.params.id!) });
       if (!existing) return fail(res, 404, "Not found");
+      const blockedUpd = cfg.beforeUpdate ? await cfg.beforeUpdate(existing, parsed.data) : null;
+      if (blockedUpd) return fail(res, 422, blockedUpd);
       // Unique check on update too — exclude the row being updated.
       if (cfg.uniqueField) {
         const value = parsed.data[cfg.uniqueField.field];
@@ -173,8 +192,12 @@ export function crudRouter(cfg: CrudConfig): Router {
     "/:id",
     ...gate("delete"),
     asyncHandler(async (req, res) => {
+      const blocked = readOnlyFail(cfg, res);
+      if (blocked) return blocked;
       const existing = await d.findFirst({ where: activeMatch(req.params.id!) });
       if (!existing) return fail(res, 404, "Not found");
+      const blockedDel = cfg.beforeDelete ? await cfg.beforeDelete(existing) : null;
+      if (blockedDel) return fail(res, 422, blockedDel);
       const row = await d.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
       return ok(res, cfg.map(row), "Deleted");
     })

@@ -8,13 +8,14 @@
 // expects array). NO Teams field — original portal user form has no teams
 // option; teams are assigned via the teams screens / assign-teams endpoints
 // (omit `teams` key on update = leave team links untouched).
-// permissions is a slug list (direct grants on top of the role's own set);
-// prefill from GET :id `direct_permissions` (direct layer only), submit replaces
-// the whole direct set. Unknown slugs 422 server-side.
+// F-02: permissions are ROLE-ONLY. The grid below is a read-only preview of
+// what the selected role grants (GET /roles/:id/permissions) — editing them
+// happens in Roles → edit role. The user write payload no longer carries
+// `permissions` at all.
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ApiError, permissionsApi, rolesCrudApi, usersCrudApi } from '../api'
+import { ApiError, permissionsApi, rolePermissionsApi, rolesCrudApi, usersCrudApi } from '../api'
 import SelectDropdown from '../components/SelectDropdown'
 import { useToast } from '../components/Toast'
 
@@ -29,6 +30,12 @@ interface FormValues {
   status: string
   role_ids: string // single role id (string for form-state compat)
 }
+
+const parseIds = (s: string): number[] =>
+  s
+    .split(',')
+    .map((x) => Number(x.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0)
 
 const EMPTY: FormValues = {
   username: '',
@@ -51,9 +58,9 @@ export default function UsersFormPage({ mode }: { mode: 'create' | 'update' }) {
 
   const [values, setValues] = useState<FormValues>(EMPTY)
   const [roleOptions, setRoleOptions] = useState<{ id: number; name: string }[]>([])
-  // Direct permission grants as slugs (wire format A1); checkbox grid below.
+  // All known slugs (for the grid) + the selected role's slugs (checked).
   const [permOptions, setPermOptions] = useState<string[]>([])
-  const [permSlugs, setPermSlugs] = useState<string[]>([])
+  const [rolePerms, setRolePerms] = useState<string[]>([])
   const [loading, setLoading] = useState(mode === 'update')
   const [saving, setSaving] = useState(false)
 
@@ -95,11 +102,6 @@ export default function UsersFormPage({ mode }: { mode: 'create' | 'update' }) {
           // Single-select: first role only (all users have exactly one).
           role_ids: (row.roles ?? []).length > 0 ? String(row.roles![0].id) : '',
         })
-        // Direct layer only — role-inherited slugs stay visible via RBAC but are
-        // not pre-checked (checking them would convert them into direct grants).
-        setPermSlugs(
-          (row as unknown as { direct_permissions?: string[] }).direct_permissions ?? [],
-        )
       } catch (e) {
         if (!cancelled) {
           toast.error(e instanceof ApiError ? e.message : 'Failed to load user')
@@ -114,15 +116,31 @@ export default function UsersFormPage({ mode }: { mode: 'create' | 'update' }) {
     }
   }, [mode, id, navigate, toast])
 
+  // Preview = exactly what the selected role grants (F-02). Without
+  // roles-detail the fetch fails and the grid shows nothing checked.
+  useEffect(() => {
+    const roleId = parseIds(values.role_ids)[0]
+    if (!roleId) {
+      setRolePerms([])
+      return
+    }
+    let cancelled = false
+    rolePermissionsApi
+      .get(roleId)
+      .then((rows) => {
+        if (!cancelled) setRolePerms(rows.map((r) => r.name))
+      })
+      .catch(() => {
+        if (!cancelled) setRolePerms([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [values.role_ids])
+
   const setValue = useCallback((k: keyof FormValues, v: string) => {
     setValues((prev) => ({ ...prev, [k]: v }))
   }, [])
-
-  const parseIds = (s: string): number[] =>
-    s
-      .split(',')
-      .map((x) => Number(x.trim()))
-      .filter((n) => Number.isInteger(n) && n > 0)
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -151,8 +169,7 @@ export default function UsersFormPage({ mode }: { mode: 'create' | 'update' }) {
         roles: parseIds(values.role_ids),
         // `teams` key intentionally OMITTED: no teams field on this form.
         // Update: omitting the key leaves existing team links untouched.
-        // Replace the whole direct-grant set with whatever is checked.
-        permissions: permSlugs,
+        // `permissions` is intentionally NOT sent (role-only, F-02).
       }
       if (values.password) base.password = values.password
 
@@ -308,24 +325,16 @@ export default function UsersFormPage({ mode }: { mode: 'create' | 'update' }) {
           />
         </div>
 
-        {/* Full-width grid, no inner scroller — the PAGE scrolls (was a
-            10rem-tall overflow box with fixed 14rem items). */}
+        {/* Read-only preview of the selected role's permission set (F-02).
+            Full-width grid, no inner scroller — the PAGE scrolls. */}
         <div className="form-group mb-4">
           <label data-testid="user-permissions-label">
-            Permissions (direct grants on top of the role)
+            Permissions granted by this role (read-only)
           </label>
           <div className="perm-grid" data-testid="user-permissions">
             {permOptions.map((slug) => (
               <label key={slug} className="perm-item">
-                <input
-                  type="checkbox"
-                  checked={permSlugs.includes(slug)}
-                  onChange={(e) =>
-                    setPermSlugs((prev) =>
-                      e.target.checked ? [...prev, slug] : prev.filter((s) => s !== slug),
-                    )
-                  }
-                />
+                <input type="checkbox" checked={rolePerms.includes(slug)} disabled readOnly />
                 <span>{slug}</span>
               </label>
             ))}
@@ -335,6 +344,9 @@ export default function UsersFormPage({ mode }: { mode: 'create' | 'update' }) {
               </span>
             )}
           </div>
+          <small className="text-muted">
+            Change what a role can do under Roles → edit role.
+          </small>
         </div>
 
         <div className="d-flex my-3 gap-2">
