@@ -8,6 +8,8 @@
 //   /transitions returns exactly the matrix the server enforces for the actor
 //   N-02 prototype keys in `assign_role` are a 422, not a 500
 //   remove-teams reports what it actually removed
+//   Q8 an approving approval row also moves the case (and only once)
+//   F-17/F-26 closed-case plans are frozen; an approval cannot change case
 // Fixtures are prefixed `rbacp` and removed in after().
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -425,6 +427,101 @@ test("N-03: a rejected upload leaves no temp file behind", async () => {
   assert.equal(r.status, 403);
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.ok(count() <= before, `temp uploads leaked: ${before} → ${count()}`);
+});
+
+// ---- Q8: approving an approval moves the case -------------------------------
+test("Q8: an approval moves a Pending Ortho Check case to Need Step Files", async () => {
+  const kase = await createCase(tokens.client!);
+  await prisma.patientCase.update({
+    where: { id: kase.id },
+    data: { status: STATUS.PENDING_ORTHO_CHECK, clientId: ids.client },
+  });
+
+  const created = await call(tokens.admin!, "/api/pending_approvals/store", {
+    method: "POST",
+    body: multipart({ p_case_id: kase.guid, status: "1", comments: "approved" }),
+  });
+  assert.equal(created.status, 200, `approval store failed: ${JSON.stringify(await j(created))}`);
+
+  assert.equal(
+    (await prisma.patientCase.findUniqueOrThrow({ where: { id: kase.id } })).status,
+    STATUS.PENDING_STEP_FILES,
+    "an approving row must move the case through the status machine"
+  );
+  const history = await prisma.caseStatusUser.findMany({
+    where: { pCaseId: kase.id, caseStatus: STATUS.PENDING_STEP_FILES },
+  });
+  assert.equal(history.length, 1, "the move writes a normal Q4 history row");
+  assert.equal(history[0]!.userId, ids.client, "Q6 routes status 9 to the client");
+  assert.ok(
+    (await prisma.notification.count({ where: { userId: ids.client } })) > 0,
+    "the routed user is notified"
+  );
+
+  // A denial records the decision but must not move the case.
+  const denied = await createCase(tokens.client!);
+  await prisma.patientCase.update({ where: { id: denied.id }, data: { status: STATUS.PENDING_ORTHO_CHECK } });
+  const cancel = await call(tokens.admin!, "/api/pending_approvals/store", {
+    method: "POST",
+    body: multipart({ p_case_id: denied.guid, status: "0" }),
+  });
+  assert.equal(cancel.status, 200);
+  assert.equal(
+    (await prisma.patientCase.findUniqueOrThrow({ where: { id: denied.id } })).status,
+    STATUS.PENDING_ORTHO_CHECK,
+    "status 0 must leave the case alone"
+  );
+
+  // The update path does the same, once: 0 → 1 moves, re-saving does not.
+  const pending = await createCase(tokens.client!);
+  await prisma.patientCase.update({
+    where: { id: pending.id },
+    data: { status: STATUS.PENDING_ORTHO_CHECK, clientId: ids.client },
+  });
+  const row = await prisma.pendingApproval.create({ data: { caseId: pending.id, status: "0" } });
+  const approve = await call(tokens.admin!, `/api/pending_approvals/update/${row.id}`, {
+    method: "POST",
+    body: multipart({ status: "1" }),
+  });
+  assert.equal(approve.status, 200, `approval update failed: ${JSON.stringify(await j(approve))}`);
+  assert.equal(
+    (await prisma.patientCase.findUniqueOrThrow({ where: { id: pending.id } })).status,
+    STATUS.PENDING_STEP_FILES,
+    "the update that approves must move the case"
+  );
+
+  const resave = await call(tokens.admin!, `/api/pending_approvals/update/${row.id}`, {
+    method: "POST",
+    body: multipart({ status: "1", comments: "again" }),
+  });
+  assert.equal(resave.status, 200);
+  assert.equal(
+    await prisma.caseStatusUser.count({ where: { pCaseId: pending.id, caseStatus: STATUS.PENDING_STEP_FILES } }),
+    1,
+    "re-saving an approved row must not write a second history entry"
+  );
+});
+
+// ---- F-17 / F-26: plans and approvals stay on their case ---------------------
+test("F-17/F-26: closed-case plans are frozen and an approval cannot be re-pointed", async () => {
+  const closed = await createCase(tokens.admin!);
+  await prisma.patientCase.update({ where: { id: closed.id }, data: { status: STATUS.CASE_COMPLETED } });
+  const planEdit = await call(tokens.admin!, "/api/case_plans/store", {
+    method: "POST",
+    body: JSON.stringify({ p_case_id: closed.guid, upper_aligner_count: 12 }),
+  });
+  assert.equal(planEdit.status, 422, "a completed case's plan must not be editable");
+  assert.equal((await j(planEdit)).message, "Plans cannot be changed on completed or cancelled cases.");
+
+  const a = await createCase(tokens.admin!);
+  const b = await createCase(tokens.admin!);
+  const row = await prisma.pendingApproval.create({ data: { caseId: a.id, status: "0" } });
+  const moved = await call(tokens.admin!, `/api/pending_approvals/update/${row.id}`, {
+    method: "POST",
+    body: multipart({ p_case_id: b.guid }),
+  });
+  assert.equal(moved.status, 422, "an approval row is history and cannot change case");
+  assert.equal((await prisma.pendingApproval.findUniqueOrThrow({ where: { id: row.id } })).caseId, a.id);
 });
 
 // ---- remove-teams reports the real count ------------------------------------

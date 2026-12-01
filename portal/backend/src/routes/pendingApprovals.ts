@@ -22,6 +22,7 @@ import { paginate, parsePage } from "../lib/paginate.js";
 import { activeMatch } from "../lib/crud.js";
 import { streamFile, tmpUploadStorage, STORAGE_DIR, saveToCaseDir as saveApprovalFile } from "./cases.js";
 import { canAccessCase, caseScopeWhere } from "../lib/caseAccess.js";
+import { applyStatusChange, StatusMachineError, STATUS } from "../lib/statusMachine.js";
 
 export const pendingApprovalsRouter = Router(); //   /api/pending_approvals + /api/pending-approvals
 export const pendingApprovalsMiscRouter = Router(); // /api  (/uploads/images)
@@ -116,6 +117,45 @@ function iprChartFrom(files: Express.Multer.File[] | undefined) {
   return f;
 }
 
+// Q8: an approval row IS the ortho's decision on a case sitting in "Pending
+// Ortho Check", so approving it (status "1") also moves the case forward —
+// through the status machine, so the guard, the Q4 history row, the V()
+// comment and the notification all happen exactly as a UI transition would.
+// " Need Step Files" is the 7→9 branch of that matrix (perm
+// approve-case-by-ortho). Everything else is left alone on purpose: a denial
+// (status "0") records the decision without silently re-opening the case, and
+// a case that is not at 7, or an actor without the permission, keeps its
+// status — the guard is never second-guessed or bypassed here.
+const APPROVED_CASE_STATUS = STATUS.PENDING_STEP_FILES;
+
+async function advanceCaseOnApprove(
+  actor: AuthContext,
+  caseId: number,
+  approvalStatus: string,
+  comments?: string | null
+): Promise<number | null> {
+  if (approvalStatus !== "1") return null;
+  try {
+    const applied = await applyStatusChange(prisma, {
+      caseId,
+      to: APPROVED_CASE_STATUS,
+      actor: {
+        userId: actor.userId,
+        username: actor.user.username,
+        roles: actor.roleNames,
+        permissions: actor.permSlugs,
+      },
+      userComments: comments ? [comments] : [],
+    });
+    return applied.caseStatus;
+  } catch (err) {
+    // 403 (stage/perm mismatch) and 404/409 are expected when the case is not
+    // in an approvable state. The approval row still records the decision.
+    if (err instanceof StatusMachineError) return null;
+    throw err;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // GET /api/pending_approvals — list (paginator).
 // ---------------------------------------------------------------------------
@@ -173,6 +213,8 @@ pendingApprovalsRouter.post(
         createdBy: auth.userId,
       },
     });
+    // Q8: approving straight away also advances the case.
+    await advanceCaseOnApprove(auth, kase.id, parsed.data.status, parsed.data.comments);
     return ok(res, approvalRow(created), "Created");
   })
 );
@@ -242,6 +284,17 @@ pendingApprovalsRouter.post(
     }
 
     const updated = await prisma.pendingApproval.update({ where: { id: row.id }, data });
+    // Q8: the update that turns this row into an approval moves the case too.
+    // Only on the transition into "1" — re-saving an already-approved row must
+    // not write a second history entry.
+    if (row.status !== "1" && updated.status === "1") {
+      await advanceCaseOnApprove(
+        req.auth as AuthContext,
+        row.caseId,
+        updated.status,
+        updated.comments
+      );
+    }
     return ok(res, approvalRow(updated), "Updated");
   })
 );
