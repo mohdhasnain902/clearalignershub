@@ -114,8 +114,10 @@ teamExtrasRouter.post(
     const parsed = membershipBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 422, parsed.error.issues[0]?.message ?? "Invalid input");
     const { user_id, team_ids } = parsed.data;
-    await prisma.userTeam.deleteMany({ where: { userId: user_id, teamId: { in: team_ids } } });
-    return ok(res, { user_id, removed: team_ids.length }, "Removed");
+    // Report what actually went away — the old `team_ids.length` claimed rows
+    // were removed even when none of the links existed.
+    const { count } = await prisma.userTeam.deleteMany({ where: { userId: user_id, teamId: { in: team_ids } } });
+    return ok(res, { user_id, removed: count }, "Removed");
   })
 );
 

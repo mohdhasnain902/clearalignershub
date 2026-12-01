@@ -232,6 +232,8 @@ test("roles: update/:id → 200; delete → 404 after; excluded from list", asyn
 // dupe = 422, deleted dupe = 500). See
 // docs/regression-unique-check-soft-deleted-rows.md.
 test("unique check spans soft-deleted rows: role name / user reuse → 422 not 500", async () => {
+  // N-06: users now require a role, so fixtures must attach one.
+  const plannerRoleId = (await prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } })).id;
   // role: create → soft-delete → recreate same name
   const cr = await call(adminToken, "/api/roles/store", {
     method: "POST",
@@ -253,7 +255,7 @@ test("unique check spans soft-deleted rows: role name / user reuse → 422 not 5
     method: "POST",
     body: JSON.stringify({
       username: `${P4}softu`, email: `${P4}softu@example.com`, password: "Valid-Pass-9",
-      first_name: "S", last_name: "F",
+      first_name: "S", last_name: "F", roles: [plannerRoleId],
     }),
   });
   assert.equal(u0.status, 200);
@@ -264,7 +266,7 @@ test("unique check spans soft-deleted rows: role name / user reuse → 422 not 5
     method: "POST",
     body: JSON.stringify({
       username: `${P4}softu`, email: `${P4}softu@example.com`, password: "Valid-Pass-9",
-      first_name: "S", last_name: "F",
+      first_name: "S", last_name: "F", roles: [plannerRoleId],
     }),
   });
   assert.equal(uAgain.status, 422, "soft-deleted username must still be taken");
@@ -419,6 +421,7 @@ let newUserGuid = "";
 let newUserId = 0;
 
 test("users: store validations (dupe user/email, short password) + happy path", async () => {
+  const planner = await prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } });
   const short = await call(adminToken, "/api/users/store", {
     method: "POST",
     body: JSON.stringify({
@@ -432,7 +435,7 @@ test("users: store validations (dupe user/email, short password) + happy path", 
     method: "POST",
     body: JSON.stringify({
       username: ADMIN.username, email: `${P4}other@example.com`, password: "Valid-Pass-9",
-      first_name: "D", last_name: "U",
+      first_name: "D", last_name: "U", roles: [planner.id],
     }),
   });
   assert.equal(dupU.status, 422);
@@ -442,13 +445,12 @@ test("users: store validations (dupe user/email, short password) + happy path", 
     method: "POST",
     body: JSON.stringify({
       username: `${P4}u2`, email: ADMIN.email, password: "Valid-Pass-9",
-      first_name: "D", last_name: "E",
+      first_name: "D", last_name: "E", roles: [planner.id],
     }),
   });
   assert.equal(dupE.status, 422);
   assert.equal((await j(dupE)).message, "The email has already been taken.");
 
-  const planner = await prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } });
   const r = await call(adminToken, "/api/users/store", {
     method: "POST",
     body: JSON.stringify({
@@ -465,7 +467,7 @@ test("users: store validations (dupe user/email, short password) + happy path", 
   newUserId = body.data.id;
 });
 
-test("users: detail shape, search filter, sort, update roles → role_name null", async () => {
+test("users: detail shape, search filter, sort, update roles → replace semantics", async () => {
   const detail = await j(await call(adminToken, `/api/users/${newUserGuid}`));
   for (const k of ["username", "full_name", "role_name", "permissions", "roles", "teams", "cases_count", "device_token"]) {
     assert.ok(k in detail.data, `detail missing ${k}`);
@@ -482,13 +484,23 @@ test("users: detail shape, search filter, sort, update roles → role_name null"
   const sorted = await call(adminToken, "/api/users?sort_by=first_name&order=desc");
   assert.equal(sorted.status, 200);
 
-  // Remove the role → role_name becomes null (roles[] sent = replace semantics)
-  const up = await call(adminToken, `/api/users/update/${newUserId}`, {
+  // N-06: roles[] stays replace-on-write, but clearing every role is rejected —
+  // a role-less user can log in and do nothing.
+  const empty = await call(adminToken, `/api/users/update/${newUserId}`, {
     method: "POST",
     body: JSON.stringify({ roles: [], teams: [] }),
   });
-  assert.equal(up.status, 200);
-  assert.equal((await j(up)).data.role_name, null);
+  assert.equal(empty.status, 422);
+  assert.equal((await j(empty)).message, "The roles field is required.");
+
+  // Swapping to another role still replaces the set.
+  const qc = await prisma.role.findUniqueOrThrow({ where: { name: "quality_check" } });
+  const swap = await call(adminToken, `/api/users/update/${newUserId}`, {
+    method: "POST",
+    body: JSON.stringify({ roles: [qc.id] }),
+  });
+  assert.equal(swap.status, 200);
+  assert.equal((await j(swap)).data.role_name, "quality_check");
 });
 
 // ---- P4c: permissions are ROLE-ONLY (F-02) ----------------------------------
@@ -550,6 +562,7 @@ test("P4c: update ignores permissions[] and never creates direct grants", async 
 // username column is hit independently of email, which the test above can't
 // distinguish (its needle sits in BOTH columns).
 test("users: search hits username column independently of email/name", async () => {
+  const planner = await prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } });
   const r = await call(adminToken, "/api/users/store", {
     method: "POST",
     body: JSON.stringify({
@@ -558,6 +571,7 @@ test("users: search hits username column independently of email/name", async () 
       password: "Valid-Pass-9",
       first_name: "Plain",
       last_name: "Body",
+      roles: [planner.id],
     }),
   });
   assert.equal(r.status, 200);

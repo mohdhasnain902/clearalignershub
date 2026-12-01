@@ -22,6 +22,7 @@ export default function RolesListPage() {
         // sortKey = backend sortFields whitelist key (roles.ts §10).
         { key: 'name', header: 'Name', render: (r) => r.name, sortKey: 'name' },
         { key: 'guard', header: 'Guard', render: (r) => r.guard_name, sortKey: 'guard_name' },
+        { key: 'case_scope', header: 'Case visibility', render: (r) => r.case_scope ?? '—' },
         { key: 'created', header: 'Created', render: (r) => (r.created_at ? new Date(r.created_at).toLocaleDateString() : ''), sortKey: 'created_at' },
       ]}
       rowTestId={(r) => r.name}

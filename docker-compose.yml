@@ -48,8 +48,12 @@ services:
       - .env
     # F-23: WORKDIR is /app/backend and uploads resolve to path.resolve("storage"),
     # so the old /app/storage mount left every uploaded file outside the volume.
+    # N-04: a named volume, not a bind mount — Docker creates a missing host
+    # folder as root, and the container runs as `node`, so a bind mount made
+    # every upload EACCES on a Linux host. The volume inherits the image's
+    # node-owned directory on first use.
     volumes:
-      - ./portal/backend/storage:/app/backend/storage
+      - uploads:/app/backend/storage
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:${BACKEND_PORT:-4000}/api/health"]
       interval: 15s
@@ -99,6 +103,8 @@ services:
 
 volumes:
   postgres_data:
+    driver: local
+  uploads:
     driver: local
 
 networks:

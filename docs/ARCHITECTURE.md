@@ -210,7 +210,7 @@ All services are containerized and can be started with a single command. See `DO
 | `start.sh` | One-command startup script (Unix/Mac) |
 | `start-windows.ps1` | Windows PowerShell startup script |
 | `start-windows-auto.ps1` | Auto-download from GitHub + run Windows PowerShell startup script |
-| `.env.docker` | Environment variables template |
+| `.env.docker.example` | Environment variables template (copy to `.env`) |
 
 ### Service ports:
 | Service | Internal Port | Exposed Port |
@@ -223,7 +223,7 @@ All services are containerized and can be started with a single command. See `DO
 
 ### Startup:
 ```bash
-cp .env.docker .env
+cp .env.docker.example .env   # replace every CHANGE_ME
 ./start.sh          # Unix/Mac
 ./start-windows.ps1 # Windows PowerShell
 ```

@@ -159,13 +159,23 @@ const baseFields = {
   roles: z.array(z.number().int().positive()).optional(),
   teams: z.array(z.number().int().positive()).optional(),
 };
+// N-06: a user with no role can log in and do nothing. Roles are required on
+// create, and an empty list is rejected on update (omitting the key still
+// leaves the current roles untouched).
+const rolesRequired = z
+  .array(z.number().int().positive())
+  .min(1, "The roles field is required.");
 const storeSchema = z.object({
   ...baseFields,
+  roles: rolesRequired,
   password: z.string().min(8, "The password must be at least 8 characters."),
 });
-const updateSchema = z.object(baseFields).partial().extend({
-  password: z.string().min(8, "The password must be at least 8 characters.").optional(),
-});
+const updateSchema = z
+  .object({ ...baseFields, roles: rolesRequired.optional() })
+  .partial()
+  .extend({
+    password: z.string().min(8, "The password must be at least 8 characters.").optional(),
+  });
 
 // Apply the M2M link sets. Role/team arrays: create passes full target sets;
 // update passes each only when its key was sent (undefined = leave).

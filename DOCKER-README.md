@@ -23,7 +23,8 @@ cd /path/to/clearalignershub
 
 ### 2. Create environment file
 ```bash
-cp .env.docker .env
+cp .env.docker.example .env
+# Replace every CHANGE_ME (openssl rand -hex 32); start.sh does this for you.
 # Edit .env if you need to change passwords, ports, etc.
 ```
 
@@ -63,7 +64,7 @@ If you don't use the nginx service, access services directly:
 
 ## Environment Variables
 
-Copy `.env.docker` to `.env` and customize:
+Copy `.env.docker.example` to `.env`, replace every `CHANGE_ME`, and customize:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -156,8 +157,8 @@ docker compose exec backend npx prisma studio
 
 ## Production Deployment
 
-1. Copy `.env.docker` to `.env`
-2. Change all default passwords and JWT secrets
+1. Copy `.env.docker.example` to `.env`
+2. Change all default passwords and JWT secrets (every `CHANGE_ME`)
 3. Set `NODE_ENV=production`
 4. Set `EMAIL_USER` and `EMAIL_PASS` (Gmail app password)
 5. Set `FRONTEND_URL` to your actual domain
@@ -185,7 +186,7 @@ clearalignershub/
 ├── Dockerfile.backend              # Backend container
 ├── Dockerfile.dashboard            # Dashboard container (build + nginx)
 ├── Dockerfile.landing              # Landing page container (build + nginx)
-├── .env.docker                     # Environment template (copy to .env)
+├── .env.docker.example             # Environment template (copy to .env)
 ├── start.sh                        # Startup script (Unix/Mac)
 ├── start-windows.ps1               # Startup script (Windows PowerShell)
 ├── start-windows-auto.ps1          # Auto-download from GitHub + start (Windows PowerShell)

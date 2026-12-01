@@ -43,8 +43,11 @@ ClearAlignersHub is a full-stack clear aligner practice management platform with
 # 1. Extract/download the project
 cd clearalignershub
 
-# 2. Copy environment template
-cp .env.docker .env
+# 2. Copy environment template and set real secrets
+#    (start.sh / start-windows.ps1 do this and generate them for you)
+cp .env.docker.example .env
+#    then replace every CHANGE_ME — generate secrets with:
+#    openssl rand -hex 32
 
 # 3. Build and start all services
 docker compose up -d --build

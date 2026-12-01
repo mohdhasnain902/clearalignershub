@@ -71,7 +71,7 @@ docker compose ps
 
 **Can't connect to API?**
 - Verify `.env` file exists: `ls .env`
-- If missing: `cp .env.docker .env`
+- If missing: `cp .env.docker.example .env` (or just run `./start.sh`, which creates it with generated secrets)
 
 **Permission denied on start.sh?**
 - Run: `chmod +x start.sh`

@@ -166,11 +166,23 @@ const caseUpload = multer({
 // Multer errors → envelope (LIMIT_FILE_SIZE → 413, filter → 422) — auth.ts pattern.
 function handleCaseUpload(req: Request, res: any, next: any) {
   caseUpload.any()(req, res, (err: unknown) => {
-    if (!err) return next();
-    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
-      return fail(res, 413, "File must be 200 MB or smaller");
+    if (err) {
+      if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+        return fail(res, 413, "File must be 200 MB or smaller");
+      }
+      return fail(res, 422, (err as Error).message || "Upload failed");
     }
-    return fail(res, 422, (err as Error).message || "Upload failed");
+    // N-03: multer writes to the temp dir before any validation runs, and only
+    // saveToCaseDir() unlinks. A rejected request (4xx) or an unused field would
+    // leave up to 15 × 200 MB behind per attempt, so reap whatever is still in
+    // the temp dir once the response is finished. Files already moved into
+    // storage were unlinked by saveToCaseDir and are no-ops here.
+    res.on("finish", () => {
+      for (const f of (req.files as Express.Multer.File[] | undefined) ?? []) {
+        if (f.path) fs.rm(f.path, { force: true }, () => {});
+      }
+    });
+    return next();
   });
 }
 
@@ -312,9 +324,16 @@ async function resolveClientId(body: Partial<ScalarBody>, actor: AuthContext): P
 }
 
 // A sub-client must exist and, for own-scope users, belong to them (F-16).
+// N-08: a sub_client *user* is a member of a parent client, so the parent's id
+// is an allowed owner too — otherwise a legitimate sub_client user is rejected.
 async function assertSubClient(subClientId: number | null | undefined, actor: AuthContext) {
   if (subClientId == null) return;
-  const owners = isOwnOnly(actor) ? [actor.userId] : undefined;
+  const parentClientId = (actor.user.clientId as number | null) ?? null;
+  const owners = isOwnOnly(actor)
+    ? parentClientId != null
+      ? [actor.userId, parentClientId]
+      : [actor.userId]
+    : undefined;
   const sc = await prisma.subClient.findFirst({
     where: { id: subClientId, deletedAt: null, ...(owners ? { clientId: { in: owners } } : {}) },
   });
@@ -849,7 +868,9 @@ casesRouter.post(
     const assignTo = Number(rawAssign);
     const kind = String(req.body?.assign_role ?? "planner") as AssignKind;
     if (!pCaseId) return fail(res, 422, "The p case id field is required.");
-    if (!(kind in ASSIGN_KINDS)) return fail(res, 422, "The assign role is invalid.");
+    // N-02: `in` also matches Object.prototype keys ("constructor", "toString"),
+    // which then index a non-config and throw a 500.
+    if (!Object.hasOwn(ASSIGN_KINDS, kind)) return fail(res, 422, "The assign role is invalid.");
     if (!Number.isInteger(assignTo) || assignTo <= 0) {
       return fail(res, 422, "The selected assign to is invalid.");
     }
@@ -1082,7 +1103,7 @@ userCaseExtrasRouter.get(
   ...assignGate,
   asyncHandler(async (req, res) => {
     const kind = req.params.kind as AssignKind;
-    if (!(kind in ASSIGN_KINDS)) return fail(res, 404, "Not found");
+    if (!Object.hasOwn(ASSIGN_KINDS, kind)) return fail(res, 404, "Not found");
     return ok(res, await assignable(kind));
   })
 );

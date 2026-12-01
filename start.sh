@@ -5,14 +5,19 @@ echo "========================================"
 echo "  ClearAlignersHub — Docker Startup"
 echo "========================================"
 
-# Check if .env exists, copy from template if not
+# N-01: build .env from the tracked template and generate real secrets.
+# The backend refuses to start without JWT_SECRET, so a placeholder copy would
+# only move the failure one step later.
 if [ ! -f .env ]; then
-  echo "Creating .env from template..."
-  cp .env.docker .env
+  echo "Creating .env with freshly generated secrets..."
+  cp .env.docker.example .env
+  DBPW=$(openssl rand -hex 16)
+  sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$DBPW/; \
+          s#^DATABASE_URL=.*#DATABASE_URL=postgresql://clearalignershub:$DBPW@db:5432/clearalignershub?schema=public#; \
+          s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/; \
+          s/^JWT_REFRESH_SECRET=.*/JWT_REFRESH_SECRET=$(openssl rand -hex 32)/" .env
 fi
-
-# Create storage directory if it doesn't exist
-mkdir -p storage
+# Uploads live in the `uploads` named volume (N-04) — no host folder to create.
 
 # Build and start all services
 echo "Building and starting ClearAlignersHub..."

@@ -1,6 +1,7 @@
 // RolesFormPage — shared create / update form for /roles.
 // Store: POST /roles/store · Update: POST /roles/update/:id.
-// Backend schema: name (required), guard_name (optional, defaults "web").
+// Backend schema: name (required), guard_name (optional, defaults "api"),
+// case_scope (optional, "all" | "own" | "stage", defaults "stage").
 //
 // Update mode additionally renders RolePermissionsPanel (extension 2026-10-20):
 // GET/PUT /roles/:id/permissions replaces the full attached set. Roles have no
@@ -15,7 +16,20 @@ import type { CrudField } from './CrudFormPage'
 
 const FIELDS: CrudField[] = [
   { key: 'name', label: 'Name', type: 'text', required: true },
-  { key: 'guard_name', label: 'Guard Name', type: 'text', placeholder: 'web' },
+  { key: 'guard_name', label: 'Guard Name', type: 'text', placeholder: 'api' },
+  // N-05: without this every role created in the UI became `stage` and a
+  // client-like role could never be switched to `own` without SQL.
+  {
+    key: 'case_scope',
+    label: 'Case visibility',
+    type: 'select',
+    options: [
+      { value: 'stage', label: 'stage — by permissions + assigned cases' },
+      { value: 'own', label: 'own — only cases they own or created' },
+      { value: 'all', label: 'all — every case' },
+    ],
+    helpText: 'Which patient cases a holder of this role can see.',
+  },
 ]
 
 export default function RolesFormPage({ mode }: { mode: 'create' | 'update' }) {

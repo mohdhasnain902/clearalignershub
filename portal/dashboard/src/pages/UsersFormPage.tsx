@@ -150,6 +150,8 @@ export default function UsersFormPage({ mode }: { mode: 'create' | 'update' }) {
       return toast.error('The email must be a valid email address.')
     if (!values.first_name.trim()) return toast.error('The first name field is required.')
     if (!values.last_name.trim()) return toast.error('The last name field is required.')
+    // N-06: a user with no role can log in and do nothing.
+    if (!parseIds(values.role_ids).length) return toast.error('The roles field is required.')
     if (mode === 'create' && values.password.length < 8)
       return toast.error('The password must be at least 8 characters.')
     if (mode === 'update' && values.password && values.password.length < 8)

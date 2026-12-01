@@ -1027,6 +1027,8 @@ export interface RoleCrudRow extends CrudRow {
   // NO description column — that key was a guess and is wrong.
   name: string
   guard_name: string
+  // F-05/F-06: "all" | "own" | "stage" — how much of the case table the role sees.
+  case_scope?: string
 }
 export const rolesCrudApi = crudClient<RoleCrudRow>('roles')
 

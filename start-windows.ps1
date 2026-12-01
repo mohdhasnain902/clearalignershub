@@ -17,20 +17,33 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "Docker Desktop is running." -ForegroundColor Green
 
-# Copy .env.docker to .env if .env doesn't exist
-if (-Not (Test-Path ".env")) {
-    if (Test-Path ".env.docker") {
-        Write-Host "Creating .env file from template..." -ForegroundColor Yellow
-        Copy-Item ".env.docker" ".env"
-    } else {
-        Write-Host "WARNING: .env.docker not found. Using default settings." -ForegroundColor Yellow
-    }
+# Generate a hex secret of the given length from GUIDs (no extra modules).
+function New-HexSecret([int]$hexChars) {
+    $s = ([guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N"))
+    return $s.Substring(0, $hexChars)
 }
 
-# Create storage directory if it doesn't exist
-if (-Not (Test-Path "storage")) {
-    New-Item -ItemType Directory -Path "storage" | Out-Null
+# N-01: create .env from the tracked template and generate real secrets — the
+# backend refuses to start without JWT_SECRET.
+if (-Not (Test-Path ".env")) {
+    if (-Not (Test-Path ".env.docker.example")) {
+        Write-Host "ERROR: .env.docker.example is missing — cannot create .env." -ForegroundColor Red
+        Read-Host "Press Enter to exit"
+        exit 1
+    }
+    Write-Host "Creating .env with freshly generated secrets..." -ForegroundColor Yellow
+    $dbPw = New-HexSecret 32
+    $jwt = New-HexSecret 64
+    $refresh = New-HexSecret 64
+    (Get-Content ".env.docker.example") `
+        -replace '^POSTGRES_PASSWORD=.*', "POSTGRES_PASSWORD=$dbPw" `
+        -replace '^DATABASE_URL=.*', "DATABASE_URL=postgresql://clearalignershub:$dbPw@db:5432/clearalignershub?schema=public" `
+        -replace '^JWT_SECRET=.*', "JWT_SECRET=$jwt" `
+        -replace '^JWT_REFRESH_SECRET=.*', "JWT_REFRESH_SECRET=$refresh" |
+        Set-Content ".env" -Encoding ASCII
 }
+
+# Uploads live in the `uploads` named volume (N-04) — no host folder to create.
 
 # Build and start all services
 Write-Host "Building and starting ClearAlignersHub (this may take 5-10 minutes first time)..." -ForegroundColor Yellow
