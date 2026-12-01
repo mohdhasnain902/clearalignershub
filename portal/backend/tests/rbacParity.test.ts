@@ -431,7 +431,7 @@ test("N-03: a rejected upload leaves no temp file behind", async () => {
 
 // ---- Q8: approving an approval moves the case -------------------------------
 test("Q8: an approval moves a Pending Ortho Check case to Need Step Files", async () => {
-  const kase = await createCase(tokens.client!);
+  const kase = await createCase(tokens.admin!);
   await prisma.patientCase.update({
     where: { id: kase.id },
     data: { status: STATUS.PENDING_ORTHO_CHECK, clientId: ids.client },
@@ -459,7 +459,7 @@ test("Q8: an approval moves a Pending Ortho Check case to Need Step Files", asyn
   );
 
   // A denial records the decision but must not move the case.
-  const denied = await createCase(tokens.client!);
+  const denied = await createCase(tokens.admin!);
   await prisma.patientCase.update({ where: { id: denied.id }, data: { status: STATUS.PENDING_ORTHO_CHECK } });
   const cancel = await call(tokens.admin!, "/api/pending_approvals/store", {
     method: "POST",
@@ -473,7 +473,7 @@ test("Q8: an approval moves a Pending Ortho Check case to Need Step Files", asyn
   );
 
   // The update path does the same, once: 0 → 1 moves, re-saving does not.
-  const pending = await createCase(tokens.client!);
+  const pending = await createCase(tokens.admin!);
   await prisma.patientCase.update({
     where: { id: pending.id },
     data: { status: STATUS.PENDING_ORTHO_CHECK, clientId: ids.client },
