@@ -393,8 +393,9 @@ test("D-4B-3 dual-mount: underscore + hyphen both serve the paginator", async ()
 });
 
 test("pending_approvals update: status '0' → Cancelled string persists", async () => {
-  const list = await call(adminToken, "/api/pending_approvals");
-  const row = (await j(list)).data.data[0];
+  // This file's own row: the admin list is unscoped, so data.data[0] is whatever
+  // suite created the newest approval and mutating it breaks that suite.
+  const row = await prisma.pendingApproval.create({ data: { caseId, status: "1" } });
   const fd = multipart({ status: "0", comments: "q4b cancel" });
   const r = await call(adminToken, `/api/pending_approvals/update/${row.id}`, { method: "POST", body: fd });
   const b = await j(r);
@@ -404,8 +405,7 @@ test("pending_approvals update: status '0' → Cancelled string persists", async
 });
 
 test("pending_approvals delete → 200 then detail 404", async () => {
-  const list = await call(adminToken, "/api/pending_approvals");
-  const row = (await j(list)).data.data[0];
+  const row = await prisma.pendingApproval.create({ data: { caseId, status: "0" } });
   const del = await call(adminToken, `/api/pending_approvals/${row.id}`, { method: "DELETE" });
   assert.equal(del.status, 200);
   const detail = await call(adminToken, `/api/pending_approvals/${row.id}`);
