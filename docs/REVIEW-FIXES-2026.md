@@ -31,6 +31,8 @@ Applied in `portal/backend/prisma/seed.ts`:
 
 **Note:** the dev database was left with the previous (capable) grants so the test suite (155/155) stays green. To apply view-only to an existing DB, run `SEED_RESET_RBAC=1 npx tsx prisma/seed.ts` (this resets built-in role grants).
 
+**What to grant next:** see `docs/RBAC-PERMISSION-PRESETS.md` — the capability bundles each role needs (assign dropdowns, case creation, workflow transitions) and the permissions that are dead.
+
 ## 3. Super admin management capabilities
 
 Super admin can, from the dashboard (`/users`, `/roles`, `/permissions`):
@@ -54,4 +56,4 @@ Safety rails: `super_admin` role cannot be renamed/deleted/edited; a role in use
 - Dashboard `npx tsc --noEmit` — clean.
 - `npx tsx --test tests/*.test.ts` — 155/155 pass.
 - `bash -n start.sh` — OK; `docker compose config` — exit 0.
-- Commits (not pushed until authorized): `2a411b9`, `b0120b5`, `835174a`, `6b4b2ca`.
+- Commits pushed to `origin/main`: `2a411b9`, `b0120b5`, `835174a`, `6b4b2ca`, `ed04592`.
