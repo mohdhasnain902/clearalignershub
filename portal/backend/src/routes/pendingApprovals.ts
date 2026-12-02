@@ -22,6 +22,7 @@ import { paginate, parsePage } from "../lib/paginate.js";
 import { activeMatch } from "../lib/crud.js";
 import { streamFile, tmpUploadStorage, STORAGE_DIR, saveToCaseDir as saveApprovalFile } from "./cases.js";
 import { canAccessCase, caseScopeWhere } from "../lib/caseAccess.js";
+import { reapUploadsOnResponseEnd } from "../lib/uploadReaper.js";
 import { applyStatusChange, StatusMachineError, STATUS } from "../lib/statusMachine.js";
 
 export const pendingApprovalsRouter = Router(); //   /api/pending_approvals + /api/pending-approvals
@@ -44,6 +45,8 @@ const approvalUpload = multer({
 });
 
 function handleApprovalUpload(req: any, res: any, next: any) {
+  // N-03: reap temp files on the reject-after-multer path too (e.g. 422 below).
+  reapUploadsOnResponseEnd(req, res);
   approvalUpload.any()(req, res, (err: unknown) => {
     if (!err) return next();
     if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {

@@ -24,6 +24,7 @@ import { paginate, parsePage } from "../lib/paginate.js";
 import { activeMatch } from "../lib/crud.js";
 import { saveToCaseDir, streamFile, tmpUploadStorage, STORAGE_DIR } from "./cases.js";
 import { canAccessCase, caseScopeWhere } from "../lib/caseAccess.js";
+import { reapUploadsOnResponseEnd } from "../lib/uploadReaper.js";
 
 export const casePlansRouter = Router(); //        /api/case_plans
 export const casePlanMiscRouter = Router(); //      /api  (/case_plan_upload_detail, /uploads/pdf)
@@ -47,6 +48,8 @@ const planUpload = multer({
 
 // Multer errors → envelope (LIMIT_FILE_SIZE → 413, filter → 422) — cases.ts pattern.
 function handlePlanUpload(req: any, res: any, next: any) {
+  // N-03: reap temp files on the reject-after-multer path too (e.g. 422 below).
+  reapUploadsOnResponseEnd(req, res);
   planUpload.any()(req, res, (err: unknown) => {
     if (!err) return next();
     if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {

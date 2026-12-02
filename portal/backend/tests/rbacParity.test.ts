@@ -416,24 +416,50 @@ test("N-02: a prototype key in assign_role is a 422, not a 500", async () => {
 test("N-03: a rejected upload leaves no temp file behind", async () => {
   const tmp = path.join(os.tmpdir(), "cah-uploads");
   const count = () => (fs.existsSync(tmp) ? fs.readdirSync(tmp).length : 0);
-  const before = count();
 
+  // Every upload route takes the same shape: multer stores the file, then the
+  // handler rejects the request. All three must reap what multer wrote.
   const kase = await createCase(tokens.admin!);
   await prisma.patientCase.update({ where: { id: kase.id }, data: { status: STATUS.CASE_COMPLETED } });
-  const fd = multipart({ p_case_id: kase.guid, case_status: String(STATUS.READY_FOR_QA) });
-  fd.append(
-    "stl_file_by_post_processing",
-    new Blob([new Uint8Array([1, 2, 3])], { type: "application/octet-stream" }),
-    "a.stl"
-  );
-  // terminal case → the transition guard rejects AFTER multer wrote the file
-  const r = await call(tokens.admin!, "/api/patient_cases/update_patient_case_status", {
-    method: "POST",
-    body: fd,
-  });
-  assert.equal(r.status, 403);
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  assert.ok(count() <= before, `temp uploads leaked: ${before} → ${count()}`);
+
+  const rejections: [string, string, (fd: FormData) => void][] = [
+    [
+      "patient_cases/update_patient_case_status (terminal case)",
+      "/api/patient_cases/update_patient_case_status",
+      (fd) => {
+        fd.append("p_case_id", kase.guid);
+        fd.append("case_status", String(STATUS.READY_FOR_QA));
+        fd.append("stl_file_by_post_processing", new Blob([new Uint8Array([1, 2, 3])]), "a.stl");
+      },
+    ],
+    [
+      "case_plans/upload (invalid p_case_id)",
+      "/api/case_plans/upload",
+      (fd) => {
+        fd.append("p_case_id", "not-a-case");
+        fd.append("ipr_chart_files[0]", new Blob([new Uint8Array([1, 2, 3])], { type: "application/pdf" }), "a.pdf");
+      },
+    ],
+    [
+      "pending_approvals/store (missing p_case_id)",
+      "/api/pending_approvals/store",
+      (fd) => {
+        fd.append("status", "1");
+        fd.append("ipr_chart", new Blob([new Uint8Array([1, 2, 3])], { type: "application/pdf" }), "b.pdf");
+      },
+    ],
+  ];
+
+  for (const [label, url, fill] of rejections) {
+    const before = count();
+    const fd = multipart({});
+    fill(fd);
+    const r = await call(tokens.admin!, url, { method: "POST", body: fd });
+    assert.ok(r.status >= 400 && r.status < 500, `${label}: expected a 4xx, got ${r.status}`);
+    // reaping is async (res 'finish' + fs.rm callback)
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.ok(count() <= before, `${label}: temp uploads leaked ${before} → ${count()}`);
+  }
 });
 
 // ---- Q8: approving an approval moves the case -------------------------------

@@ -47,6 +47,7 @@ import {
   STATUS,
 } from "../lib/statusMachine.js";
 import { caseScopeWhere, canAccessCase } from "../lib/caseAccess.js";
+import { reapUploadsOnResponseEnd } from "../lib/uploadReaper.js";
 
 export const casesRouter = Router(); // mounted /api/patient_cases
 export const caseMiscRouter = Router(); // mounted /api  (/cases_histories, /check_case_id, /files)
@@ -165,6 +166,8 @@ const caseUpload = multer({
 
 // Multer errors → envelope (LIMIT_FILE_SIZE → 413, filter → 422) — auth.ts pattern.
 function handleCaseUpload(req: Request, res: any, next: any) {
+  // N-03: reap whatever multer left in the temp dir once the response finishes.
+  reapUploadsOnResponseEnd(req, res);
   caseUpload.any()(req, res, (err: unknown) => {
     if (err) {
       if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
@@ -172,16 +175,6 @@ function handleCaseUpload(req: Request, res: any, next: any) {
       }
       return fail(res, 422, (err as Error).message || "Upload failed");
     }
-    // N-03: multer writes to the temp dir before any validation runs, and only
-    // saveToCaseDir() unlinks. A rejected request (4xx) or an unused field would
-    // leave up to 15 × 200 MB behind per attempt, so reap whatever is still in
-    // the temp dir once the response is finished. Files already moved into
-    // storage were unlinked by saveToCaseDir and are no-ops here.
-    res.on("finish", () => {
-      for (const f of (req.files as Express.Multer.File[] | undefined) ?? []) {
-        if (f.path) fs.rm(f.path, { force: true }, () => {});
-      }
-    });
     return next();
   });
 }
