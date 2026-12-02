@@ -25,6 +25,12 @@ import { legacyRole, wipeLegacyRoles } from "./helpers/legacyRoles.js";
 // Distinct from rolePermissions.test.ts (which owns the "rp" prefix).
 const RP = "rbacp";
 const PASSWORD = "RbParity-Pass-9";
+
+// N-03: uploads land in os.tmpdir()/cah-uploads, which every test file shares.
+// Give this file its own temp root (os.tmpdir() is read per request, so this
+// only affects our own uploads) — otherwise a concurrent suite's in-flight
+// upload makes the reaping count unreadable.
+process.env.TMPDIR = fs.mkdtempSync(path.join(os.tmpdir(), `${RP}-tmp-`));
 const STORAGE_DIR = path.resolve(process.env.STORAGE_DIR ?? "storage");
 
 // The custom "own"-scope role stands in for a client-like tenant role that also
@@ -451,14 +457,14 @@ test("N-03: a rejected upload leaves no temp file behind", async () => {
   ];
 
   for (const [label, url, fill] of rejections) {
-    const before = count();
     const fd = multipart({});
     fill(fd);
     const r = await call(tokens.admin!, url, { method: "POST", body: fd });
     assert.ok(r.status >= 400 && r.status < 500, `${label}: expected a 4xx, got ${r.status}`);
     // reaping is async (res 'finish' + fs.rm callback)
     await new Promise((resolve) => setTimeout(resolve, 200));
-    assert.ok(count() <= before, `${label}: temp uploads leaked ${before} → ${count()}`);
+    // Nothing else writes to this private temp root, so a leftover is ours.
+    assert.equal(count(), 0, `${label}: temp uploads leaked (${count()} left in ${tmp})`);
   }
 });
 
@@ -532,6 +538,128 @@ test("Q8: an approval moves a Pending Ortho Check case to Need Step Files", asyn
     await prisma.caseStatusUser.count({ where: { pCaseId: pending.id, caseStatus: STATUS.PENDING_STEP_FILES } }),
     1,
     "re-saving an approved row must not write a second history entry"
+  );
+});
+
+// ---- Q8/T3: an approval row and its case move never diverge -------------------
+test("Q8/T3: an approval row and its case move never diverge", async () => {
+  const caseStatus = async (id: number) =>
+    (await prisma.patientCase.findUniqueOrThrow({ where: { id } })).status;
+  const approvalRows = (caseId: number) =>
+    prisma.pendingApproval.count({ where: { caseId } });
+
+  // 1. Expected block: the case is not in Pending Ortho Check. Nothing can move,
+  //    so the row alone records the decision (documented Q8 behaviour).
+  const elsewhere = await createCase(tokens.admin!);
+  const before = await caseStatus(elsewhere.id);
+  const r1 = await call(tokens.admin!, "/api/pending_approvals/store", {
+    method: "POST",
+    body: multipart({ p_case_id: elsewhere.guid, status: "1" }),
+  });
+  assert.equal(r1.status, 200, `off-stage approve: ${JSON.stringify(await j(r1))}`);
+  assert.equal(await approvalRows(elsewhere.id), 1, "the decision is still recorded");
+  assert.equal(await caseStatus(elsewhere.id), before, "a case that cannot move keeps its status");
+
+  // 2. Expected block: at 7 but with no Q6 client pointer, the machine answers
+  //    422 — still a planned no-op, so the row stands.
+  const noClient = await createCase(tokens.admin!);
+  await prisma.patientCase.update({
+    where: { id: noClient.id },
+    data: { status: STATUS.PENDING_ORTHO_CHECK, clientId: null },
+  });
+  const r2 = await call(tokens.admin!, "/api/pending_approvals/store", {
+    method: "POST",
+    body: multipart({ p_case_id: noClient.guid, status: "1" }),
+  });
+  assert.equal(r2.status, 200, `unassigned-client approve: ${JSON.stringify(await j(r2))}`);
+  assert.equal(await approvalRows(noClient.id), 1);
+  assert.equal(
+    await caseStatus(noClient.id),
+    STATUS.PENDING_ORTHO_CHECK,
+    "an unassigned Q6 pointer must not move the case"
+  );
+
+  // 3. Update path, same expected block: the row flips to "1", the case stays.
+  const editable = await createCase(tokens.admin!);
+  const editableBefore = await caseStatus(editable.id);
+  const openRow = await prisma.pendingApproval.create({ data: { caseId: editable.id, status: "0" } });
+  const r3 = await call(tokens.admin!, `/api/pending_approvals/update/${openRow.id}`, {
+    method: "POST",
+    body: multipart({ status: "1" }),
+  });
+  assert.equal(r3.status, 200, `off-stage update approve: ${JSON.stringify(await j(r3))}`);
+  assert.equal(
+    (await prisma.pendingApproval.findUniqueOrThrow({ where: { id: openRow.id } })).status,
+    "1"
+  );
+  assert.equal(await caseStatus(editable.id), editableBefore);
+
+  // 4+5. Unexpected failure: move the case between the guard read and the write
+  // (the optimistic-lock 409). The row that depended on the move must not
+  // survive — on store it is removed, on update it is put back.
+  const realFindUnique = prisma.patientCase.findUnique.bind(prisma.patientCase);
+  const raceOn = (caseId: number) => {
+    let armed = true;
+    (prisma.patientCase as unknown as { findUnique: unknown }).findUnique = async (args: any) => {
+      const row = await (realFindUnique as any)(args);
+      // Only the status-machine read (no `select`) is the pre-write probe.
+      if (armed && row && args?.where?.id === caseId && !args?.select) {
+        armed = false;
+        await prisma.patientCase.update({
+          where: { id: caseId },
+          data: { status: STATUS.PENDING_STEP_FILES },
+        });
+      }
+      return row;
+    };
+  };
+
+  const racy = await createCase(tokens.admin!);
+  await prisma.patientCase.update({
+    where: { id: racy.id },
+    data: { status: STATUS.PENDING_ORTHO_CHECK, clientId: ids.client },
+  });
+  raceOn(racy.id);
+  try {
+    const r4 = await call(tokens.admin!, "/api/pending_approvals/store", {
+      method: "POST",
+      body: multipart({ p_case_id: racy.guid, status: "1" }),
+    });
+    assert.equal(r4.status, 409, `concurrent store approve: ${JSON.stringify(await j(r4))}`);
+  } finally {
+    (prisma.patientCase as unknown as { findUnique: unknown }).findUnique = realFindUnique;
+  }
+  assert.equal(await approvalRows(racy.id), 0, "no approved row may outlive an unmoved case");
+
+  const racyUpdate = await createCase(tokens.admin!);
+  await prisma.patientCase.update({
+    where: { id: racyUpdate.id },
+    data: { status: STATUS.PENDING_ORTHO_CHECK, clientId: ids.client },
+  });
+  const staleRow = await prisma.pendingApproval.create({
+    data: { caseId: racyUpdate.id, status: "0" },
+  });
+  raceOn(racyUpdate.id);
+  try {
+    const r5 = await call(tokens.admin!, `/api/pending_approvals/update/${staleRow.id}`, {
+      method: "POST",
+      body: multipart({ status: "1" }),
+    });
+    assert.equal(r5.status, 409, `concurrent update approve: ${JSON.stringify(await j(r5))}`);
+  } finally {
+    (prisma.patientCase as unknown as { findUnique: unknown }).findUnique = realFindUnique;
+  }
+  assert.equal(
+    (await prisma.pendingApproval.findUniqueOrThrow({ where: { id: staleRow.id } })).status,
+    "0",
+    "a failed move puts the row back where the caller found it"
+  );
+  assert.equal(
+    await prisma.caseStatusUser.count({
+      where: { pCaseId: racyUpdate.id, caseStatus: STATUS.PENDING_STEP_FILES },
+    }),
+    0,
+    "the rolled-back approval wrote no history row"
   );
 });
 
