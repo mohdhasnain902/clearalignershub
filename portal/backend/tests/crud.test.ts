@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma.js";
 import { createApp } from "../src/index.js";
+import { legacyRole, wipeLegacyRoles } from "./helpers/legacyRoles.js";
 
 const ADMIN = { username: "p4admin", email: "p4admin@example.com", password: "Admin-Pass-77" };
 const LIMITED = { username: "p4limited", email: "p4limited@example.com", password: "Limited-Pass-7" };
@@ -17,6 +18,11 @@ let base: string;
 let adminToken = "";
 let limitedToken = "";
 let limitedUserId = 0;
+// T1: fixture roles holding the OLD default grants — never the seeded bindings.
+const ROLES = "crr";
+let treatmentPlannerRole: { id: number; name: string };
+let qualityCheckRole: { id: number; name: string };
+let clientRole: { id: number; name: string };
 
 async function createUser(u: { username: string; email: string; password: string }) {
   return prisma.user.create({
@@ -79,16 +85,24 @@ async function wipeFixtures() {
   }
   await prisma.role.deleteMany({ where: { name: { startsWith: P4 } } });
   await prisma.team.deleteMany({ where: { name: { startsWith: P4 } } });
+  // T1: fixture roles — users are gone by now, so the pivots can be cleared.
+  await wipeLegacyRoles(ROLES);
 }
 
 test.before(async () => {
   await wipeFixtures();
   const [admin, limited] = await Promise.all([createUser(ADMIN), createUser(LIMITED)]);
   limitedUserId = limited.id;
-  const [superAdmin, caseSubmission] = await Promise.all([
+  const [superAdmin, caseSubmission, planner, qualityCheck, client] = await Promise.all([
     prisma.role.findUniqueOrThrow({ where: { name: "super_admin" } }),
-    prisma.role.findUniqueOrThrow({ where: { name: "case_submission" } }),
+    legacyRole(ROLES, "case_submission"),
+    legacyRole(ROLES, "treatment_planner"),
+    legacyRole(ROLES, "quality_check"),
+    legacyRole(ROLES, "client"),
   ]);
+  treatmentPlannerRole = planner;
+  qualityCheckRole = qualityCheck;
+  clientRole = client;
   await prisma.userRole.createMany({
     data: [
       { userId: admin.id, roleId: superAdmin.id },
@@ -233,7 +247,7 @@ test("roles: update/:id → 200; delete → 404 after; excluded from list", asyn
 // docs/regression-unique-check-soft-deleted-rows.md.
 test("unique check spans soft-deleted rows: role name / user reuse → 422 not 500", async () => {
   // N-06: users now require a role, so fixtures must attach one.
-  const plannerRoleId = (await prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } })).id;
+  const plannerRoleId = treatmentPlannerRole.id;
   // role: create → soft-delete → recreate same name
   const cr = await call(adminToken, "/api/roles/store", {
     method: "POST",
@@ -421,7 +435,7 @@ let newUserGuid = "";
 let newUserId = 0;
 
 test("users: store validations (dupe user/email, short password) + happy path", async () => {
-  const planner = await prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } });
+  const planner = treatmentPlannerRole;
   const short = await call(adminToken, "/api/users/store", {
     method: "POST",
     body: JSON.stringify({
@@ -460,7 +474,7 @@ test("users: store validations (dupe user/email, short password) + happy path", 
   });
   assert.equal(r.status, 200);
   const body = await j(r);
-  assert.equal(body.data.role_name, "treatment_planner");
+  assert.equal(body.data.role_name, treatmentPlannerRole.name);
   assert.ok(Array.isArray(body.data.permissions) && body.data.permissions.length > 0);
   assert.ok("cases_count" in body.data, "§5.3 count fields present");
   newUserGuid = body.data.guid;
@@ -494,13 +508,13 @@ test("users: detail shape, search filter, sort, update roles → replace semanti
   assert.equal((await j(empty)).message, "The roles field is required.");
 
   // Swapping to another role still replaces the set.
-  const qc = await prisma.role.findUniqueOrThrow({ where: { name: "quality_check" } });
+  const qc = qualityCheckRole;
   const swap = await call(adminToken, `/api/users/update/${newUserId}`, {
     method: "POST",
     body: JSON.stringify({ roles: [qc.id] }),
   });
   assert.equal(swap.status, 200);
-  assert.equal((await j(swap)).data.role_name, "quality_check");
+  assert.equal((await j(swap)).data.role_name, qualityCheckRole.name);
 });
 
 // ---- P4c: permissions are ROLE-ONLY (F-02) ----------------------------------
@@ -508,7 +522,7 @@ test("users: detail shape, search filter, sort, update roles → replace semanti
 // from an old client is accepted-but-ignored (unknown keys are stripped by
 // zod); no UserPermission rows are ever written or honoured.
 test("P4c: store ignores direct grants — effective perms = role perms", async () => {
-  const planner = await prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } });
+  const planner = treatmentPlannerRole;
   const r = await call(adminToken, "/api/users/store", {
     method: "POST",
     body: JSON.stringify({
@@ -562,7 +576,7 @@ test("P4c: update ignores permissions[] and never creates direct grants", async 
 // username column is hit independently of email, which the test above can't
 // distinguish (its needle sits in BOTH columns).
 test("users: search hits username column independently of email/name", async () => {
-  const planner = await prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } });
+  const planner = treatmentPlannerRole;
   const r = await call(adminToken, "/api/users/store", {
     method: "POST",
     body: JSON.stringify({
@@ -657,7 +671,6 @@ test("F-04: non-super cannot assign super_admin and cannot change own roles", as
   });
   const token = await login(`${P4}useradmin@example.com`, "Guard-Pass-77");
   const superRole = await prisma.role.findUniqueOrThrow({ where: { name: "super_admin" } });
-  const clientRole = await prisma.role.findUniqueOrThrow({ where: { name: "client" } });
 
   const escalate = await call(token, `/api/users/update/${victim.id}`, {
     method: "POST",
@@ -694,7 +707,6 @@ test("F-04: role editor cannot grant beyond own perms; super_admin role is immut
 });
 
 test("F-08: marking a user Inactive blocks login and invalidates the session", async () => {
-  const clientRole = await prisma.role.findUniqueOrThrow({ where: { name: "client" } });
   const u = await mkRoleUser("inactive", clientRole.id);
   const token = await login(`${P4}inactive@example.com`, "Guard-Pass-77");
 

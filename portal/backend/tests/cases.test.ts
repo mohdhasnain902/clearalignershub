@@ -9,6 +9,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma.js";
 import { createApp } from "../src/index.js";
 import { STATUS } from "../src/lib/statusMachine.js";
+import { legacyRole, wipeLegacyRoles } from "./helpers/legacyRoles.js";
 
 const CS = "cs"; // fixture prefix
 
@@ -28,6 +29,12 @@ let plannerId = 0;
 let qaId = 0;
 let clientIdA = 0;
 let noPermToken = "";
+// Roles holding the OLD default grants (T1): this file must not depend on what
+// the seed binds to the built-in roles. `super_admin` always holds everything.
+const ROLES = "csr";
+let caseSubmissionRole: { id: number; name: string };
+let treatmentPlannerRole: { id: number; name: string };
+let qualityCheckRole: { id: number; name: string };
 
 async function createUser(u: { username: string; email: string; password: string }) {
   return prisma.user.create({
@@ -109,6 +116,8 @@ async function wipeFixtures() {
     await prisma.userRole.deleteMany({ where: { userId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   }
+  // T1: drop the fixture roles last — user_roles reference them.
+  await wipeLegacyRoles(ROLES);
 }
 
 test.before(async () => {
@@ -125,13 +134,16 @@ test.before(async () => {
   plannerId = planner.id;
   qaId = qa.id;
   clientIdA = clientA.id;
-  const [superAdmin, caseSubmission, treatmentPlanner, qualityCheck, clientRole] = await Promise.all([
-    prisma.role.findUniqueOrThrow({ where: { name: "super_admin" } }),
-    prisma.role.findUniqueOrThrow({ where: { name: "case_submission" } }),
-    prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } }),
-    prisma.role.findUniqueOrThrow({ where: { name: "quality_check" } }),
-    prisma.role.findUniqueOrThrow({ where: { name: "client" } }),
+  const superAdmin = await prisma.role.findUniqueOrThrow({ where: { name: "super_admin" } });
+  const [caseSubmission, treatmentPlanner, qualityCheck, clientRole] = await Promise.all([
+    legacyRole(ROLES, "case_submission"),
+    legacyRole(ROLES, "treatment_planner"),
+    legacyRole(ROLES, "quality_check"),
+    legacyRole(ROLES, "client"),
   ]);
+  caseSubmissionRole = caseSubmission;
+  treatmentPlannerRole = treatmentPlanner;
+  qualityCheckRole = qualityCheck;
   await prisma.userRole.createMany({
     data: [
       { userId: admin.id, roleId: superAdmin.id },
@@ -756,10 +768,11 @@ test("status G2/G3/G5: created_by = actor, comment `comments` alias, user_detail
     body: JSON.stringify({ p_case_id: c.guid, assign_to: plannerId }),
   });
 
-  // Story 2: detail embeds role_name (creator self-own → case_submission; planner → treatment_planner)
+  // Story 2: detail embeds role_name (creator self-own → the submit fixture role;
+  // planner → the planner fixture role). Names come from the fixture, not the seed.
   const detail = (await j(await call(adminToken, `/api/patient_cases/${c.guid}`))).data;
-  assert.equal(detail.created_user?.role_name, "case_submission");
-  assert.equal(detail.planner?.role_name, "treatment_planner");
+  assert.equal(detail.created_user?.role_name, caseSubmissionRole.name);
+  assert.equal(detail.planner?.role_name, treatmentPlannerRole.name);
 
   // Story 3: transition 2→3 as submit (has ready-for-qa) — Q6 routes qaId
   const r = await call(submitToken, "/api/patient_cases/update_patient_case_status", {
@@ -776,7 +789,7 @@ test("status G2/G3/G5: created_by = actor, comment `comments` alias, user_detail
   const note = row.cases_status_users_comments.find((x: any) => x.body === "cs gap note");
   assert.ok(note, JSON.stringify(row.cases_status_users_comments));
   assert.equal(note.comments, "cs gap note"); // Story 3 (G2): bundle reads `comments`
-  assert.equal(row.user_detail?.role_name, "quality_check"); // Story 2: routed user's role
+  assert.equal(row.user_detail?.role_name, qualityCheckRole.name); // Story 2: routed user's role
 });
 
 test("status: 1→3 without qa pointer → 422, status unchanged", async () => {
@@ -840,7 +853,7 @@ test("status: lifecycle assign → ortho approve → step files → complete (Q6
       is_active: 1,
     },
   });
-  const postRole = await prisma.role.findUniqueOrThrow({ where: { name: "post_processing" } });
+  const postRole = await legacyRole(ROLES, "post_processing");
   await prisma.userRole.create({ data: { userId: postUser.id, roleId: postRole.id } });
   await prisma.patientCase.update({ where: { id: c.id as number }, data: { postProcessingId: postUser.id } });
   const postTok = await login("cspost@example.com", "CsPost-Pass-99");
@@ -884,7 +897,7 @@ test("Form B: 9→11 with stl_file_by_post_processing + WeTransfer link persists
       is_active: 1,
     },
   });
-  const postRole = await prisma.role.findUniqueOrThrow({ where: { name: "post_processing" } });
+  const postRole = await legacyRole(ROLES, "post_processing");
   await prisma.userRole.create({ data: { userId: postUser.id, roleId: postRole.id } });
   await prisma.patientCase.update({
     where: { id: c.id as number },

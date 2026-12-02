@@ -20,6 +20,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma.js";
 import { createApp } from "../src/index.js";
 import { STATUS, availableTransitions } from "../src/lib/statusMachine.js";
+import { legacyRole, wipeLegacyRoles } from "./helpers/legacyRoles.js";
 
 // Distinct from rolePermissions.test.ts (which owns the "rp" prefix).
 const RP = "rbacp";
@@ -45,9 +46,10 @@ const USERS: Record<string, { username: string; email: string; role: string }> =
   admin: { username: `${RP}admin`, email: `${RP}admin@example.com`, role: "super_admin" },
   ownA: { username: `${RP}owna`, email: `${RP}owna@example.com`, role: OWN_ROLE },
   ownB: { username: `${RP}ownb`, email: `${RP}ownb@example.com`, role: OWN_ROLE },
-  planner: { username: `${RP}planner`, email: `${RP}planner@example.com`, role: "treatment_planner" },
-  qa: { username: `${RP}qa`, email: `${RP}qa@example.com`, role: "quality_check" },
-  client: { username: `${RP}client`, email: `${RP}client@example.com`, role: "client" },
+  // T1: fixture roles with the OLD default grants, not the seeded bindings.
+  planner: { username: `${RP}planner`, email: `${RP}planner@example.com`, role: `${RP}_treatment_planner` },
+  qa: { username: `${RP}qa`, email: `${RP}qa@example.com`, role: `${RP}_quality_check` },
+  client: { username: `${RP}client`, email: `${RP}client@example.com`, role: `${RP}_client` },
 };
 
 let server: import("node:http").Server;
@@ -128,6 +130,7 @@ async function wipeFixtures() {
     await prisma.rolePermission.deleteMany({ where: { roleId: r.id } });
     await prisma.role.delete({ where: { id: r.id } });
   }
+  await wipeLegacyRoles(RP); // no-op when the loop above already cleared them
 }
 
 test.before(async () => {
@@ -142,6 +145,10 @@ test.before(async () => {
   await prisma.rolePermission.createMany({
     data: perms.map((p) => ({ roleId: ownRole.id, permissionId: p.id })),
   });
+
+  await legacyRole(RP, "treatment_planner");
+  await legacyRole(RP, "quality_check");
+  await legacyRole(RP, "client");
 
   for (const [key, spec] of Object.entries(USERS)) {
     const user = await prisma.user.create({

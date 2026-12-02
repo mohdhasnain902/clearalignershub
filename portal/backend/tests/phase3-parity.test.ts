@@ -11,6 +11,7 @@ import path from "node:path";
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma.js";
 import { createApp } from "../src/index.js";
+import { legacyRole, wipeLegacyRoles } from "./helpers/legacyRoles.js";
 import {
   V_EVENT_TEXT,
   applyStatusChange,
@@ -18,6 +19,7 @@ import {
 } from "../src/lib/statusMachine.js";
 
 const P3 = "p3"; // fixture prefix
+const ROLES = "p3r"; // T1: fixture roles holding the OLD default grants
 
 const ADMIN = { username: "p3admin", email: "p3admin@example.com", password: "P3Admin-Pass-9" };
 const SUBMIT = { username: "p3submit", email: "p3submit@example.com", password: "P3Submit-Pass-9" };
@@ -122,6 +124,8 @@ async function wipeFixtures() {
     await prisma.userPermission.deleteMany({ where: { userId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   }
+  // T1: fixture roles last — user_roles reference them.
+  await wipeLegacyRoles(ROLES);
 }
 
 // ---- setup ------------------------------------------------------------------
@@ -142,11 +146,11 @@ test.before(async () => {
   postId = post.id;
   const [superAdmin, caseSubmission, clientRole, postRole, plannerRole, qaRole] = await Promise.all([
     prisma.role.findUniqueOrThrow({ where: { name: "super_admin" } }),
-    prisma.role.findUniqueOrThrow({ where: { name: "case_submission" } }),
-    prisma.role.findUniqueOrThrow({ where: { name: "client" } }),
-    prisma.role.findUniqueOrThrow({ where: { name: "post_processing" } }),
-    prisma.role.findUniqueOrThrow({ where: { name: "treatment_planner" } }),
-    prisma.role.findUniqueOrThrow({ where: { name: "quality_check" } }),
+    legacyRole(ROLES, "case_submission"),
+    legacyRole(ROLES, "client"),
+    legacyRole(ROLES, "post_processing"),
+    legacyRole(ROLES, "treatment_planner"),
+    legacyRole(ROLES, "quality_check"),
   ]);
   await prisma.userRole.createMany({
     data: [
